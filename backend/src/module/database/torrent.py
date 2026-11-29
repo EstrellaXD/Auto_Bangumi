@@ -80,7 +80,7 @@ class TorrentDatabase:
         if not qb_hashes:
             return []
         result = await self.session.execute(
-            select(Torrent).where(col(Torrent.qb_hash).in_(qb_hashes))
+            select(Torrent).where(col(Torrent.qb_hash).collate("NOCASE").in_(qb_hashes))
         )
         return list(result.scalars().all())
 
