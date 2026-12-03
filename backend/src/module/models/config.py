@@ -266,7 +266,7 @@ class LLM(BaseModel):
     # 开放为任意注册表 id：内置三家 + base_url 预设 + 已安装插件
     provider: str = Field(default="openai", min_length=1, description="LLM provider id")
     api_key: str = Field(default="", description="LLM api key")
-    model: str = Field(default="gpt-5-mini", description="LLM model name")
+    model: str = Field(default="gpt-6.1-terra", description="LLM model name")
     base_url: str = Field(
         default="",
         description=(

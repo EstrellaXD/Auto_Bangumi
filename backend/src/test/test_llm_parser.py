@@ -12,7 +12,7 @@ import pytest
 from google.genai import errors as genai_errors
 
 from module.conf import settings
-from module.models.config import Proxy
+from module.models.config import LLM, Proxy
 from module.parser.analyser import llm as llm_module
 from module.parser.analyser.llm import (
     DEFAULT_PROMPT,
@@ -127,6 +127,41 @@ class TestOpenAIProvider:
         )
         parser._openai_client.chat.completions.parse = AsyncMock(return_value=stub_resp)
         assert await parser.parse(RAW_TITLE) is None
+
+    @pytest.mark.parametrize(
+        ("model", "expects_temperature"),
+        [
+            (None, False),
+            ("gpt-5-mini", False),
+            ("gpt-6.1-terra", False),
+            ("o4-mini", False),
+            ("gpt-4o-mini", True),
+            ("deepseek-chat", True),
+        ],
+    )
+    async def test_parse_omits_temperature_for_reasoning_models(
+        self, model, expects_temperature
+    ):
+        """推理模型只接受默认 temperature，传 0 会被 API 以 400 拒绝。"""
+        parser = self._make_parser(**({"model": model} if model else {}))
+        stub_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(message=SimpleNamespace(parsed=Episode(**EPISODE_DICT)))
+            ]
+        )
+        mock_parse = AsyncMock(return_value=stub_resp)
+        parser._openai_client.chat.completions.parse = mock_parse
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        kwargs = mock_parse.await_args.kwargs
+        if expects_temperature:
+            assert kwargs["temperature"] == 0
+        else:
+            assert "temperature" not in kwargs
+
+    def test_default_model_is_not_retired(self):
+        assert LLMParser(api_key="sk-test").model == "gpt-6.1-terra"
+        assert LLM().model == "gpt-6.1-terra"
 
 
 class TestAnthropicProvider:
