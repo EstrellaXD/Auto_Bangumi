@@ -141,7 +141,7 @@ const modeItems = computed<SelectItem[]>(() => [
 ]);
 
 const modelPlaceholder = computed(
-  () => selected.value?.default_model || 'gpt-5-mini'
+  () => selected.value?.default_model || 'gpt-6.1-terra'
 );
 const baseUrlPlaceholder = computed(
   () => selected.value?.preset_base_url || 'https://api.openai.com/v1'
