@@ -12,8 +12,24 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Server酱 Max 的 sendkey 形如 scx-<uid>-<secret>（严格区分大小写）
+_SCX_KEY_RE = re.compile(r"^scx-([1-9][0-9]{0,19})-(.+)\Z")
 # Server酱³ 的 sendkey 形如 sctp<uid>t<key>，推送端点与 Turbo 版不同 (#904)
 _SC3_KEY_RE = re.compile(r"^sctp(\d+)t")
+
+
+def _resolve_notification_url(raw_token: str) -> str:
+    """Resolve the Server Chan API endpoint URL from a SendKey."""
+    token = raw_token.strip()
+    if token.startswith("scx-"):
+        scx = _SCX_KEY_RE.match(token)
+        if not scx:
+            raise ValueError("Invalid ServerChan Max SendKey format")
+        return f"https://{scx.group(1)}.max.ft07.com/{token}.send"
+    sc3 = _SC3_KEY_RE.match(token)
+    if sc3:
+        return f"https://{sc3.group(1)}.push.ft07.com/send/{token}.send"
+    return f"https://sctapi.ftqq.com/{token}.send"
 
 
 class ServerChanProvider(NotificationProvider):
@@ -21,14 +37,7 @@ class ServerChanProvider(NotificationProvider):
 
     def __init__(self, config: ProviderConfig):
         super().__init__(config)
-        token = config.token
-        sc3 = _SC3_KEY_RE.match(token)
-        if sc3:
-            self.notification_url = (
-                f"https://{sc3.group(1)}.push.ft07.com/send/{token}.send"
-            )
-        else:
-            self.notification_url = f"https://sctapi.ftqq.com/{token}.send"
+        self.notification_url = _resolve_notification_url(config.token)
 
     async def send(self, notification: Notification) -> bool:
         """Send notification via Server Chan."""
