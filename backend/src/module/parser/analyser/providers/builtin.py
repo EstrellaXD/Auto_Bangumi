@@ -45,6 +45,10 @@ class OpenAIAdapter(LLMProviderAdapter):
             http_client=self._http_client,
         )
 
+    def _temperature_kwargs(self) -> dict:
+        # gpt-5-mini 拒绝 temperature 参数
+        return {} if "gpt-5-mini" in (self.model or "") else {"temperature": 0}
+
     async def parse(self, raw: str) -> dict | None:
         if not self.info.supports_json_schema:
             return await self._parse_json_object(raw)
@@ -62,7 +66,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                 ],
                 response_format=Episode,
                 # temperature 置 0，让结果更稳定可复现
-                temperature=0,
+                **self._temperature_kwargs(),
             )
             parsed = resp.choices[0].message.parsed
         except openai_sdk.OpenAIError as e:
@@ -89,7 +93,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                     {"role": "user", "content": raw},
                 ],
                 response_format={"type": "json_object"},
-                temperature=0,
+                **self._temperature_kwargs(),
             )
             content = resp.choices[0].message.content
         except openai_sdk.OpenAIError as e:
