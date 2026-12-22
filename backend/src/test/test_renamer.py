@@ -9,6 +9,7 @@ from module.conf import settings
 from module.downloader import DownloadClient, RenameOutcome, RenameResult
 from module.manager.renamer import PreparedMediaRename, Renamer
 from module.models import EpisodeFile, Notification, RenameOperation, SubtitleFile
+from module.parser.analyser import torrent_parser
 
 # ---------------------------------------------------------------------------
 # gen_path
@@ -23,6 +24,25 @@ class TestGenPath:
         )
         result = Renamer.gen_path(ep, "Bangumi Name", method="pn")
         assert result == "My Anime S01E05.mkv"
+
+    @pytest.mark.parametrize(
+        ("filename", "expected"),
+        [
+            (
+                "[金牌得主].Medalist.S01E01.2025.1080p.DSNP.WEB-DL.H264.AAC-CMCTV.mkv",
+                "Medalist S01E01.mkv",
+            ),
+            ("Medalist.S01E02.1080p.mkv", "Medalist S01E02.mkv"),
+            ("Dr.STONE.S02E12.5.1080p.mkv", "Dr.STONE S02E12.5.mkv"),
+            ("Title. S01EP12.25.mkv", "Title. S01E12.25.mkv"),
+            ("[Sub][.hack][03].mkv", ".hack S01E03.mkv"),
+        ],
+    )
+    def test_pn_dotted_episode(self, filename, expected):
+        """#1155：年份和分辨率不属于集数，真正的小数集数应保留。"""
+        ep = torrent_parser(filename)
+        assert ep is not None
+        assert Renamer.gen_path(ep, "金牌得主", method="pn") == expected
 
     def test_advance_method(self):
         """advance method: {bangumi_name} S{ss}E{ee}{suffix}"""
