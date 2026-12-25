@@ -614,7 +614,8 @@ class Renamer(RevisionSaga):
             for names, kind in kinds
             for name in names
         )
-        if _organized_published.get(torrent_hash) == files:
+        # 本轮有文件改名就一定发布：重新下载同一种子后最终路径不变（#1158）
+        if not final and _organized_published.get(torrent_hash) == files:
             return
         _organized_published[torrent_hash] = files
         plugin_host.publish(

@@ -838,6 +838,17 @@ class RevisionSaga:
             ),
         )
 
+    async def _source_reappeared(
+        self, torrent_hash: str, prepared: PreparedMediaRename
+    ) -> bool:
+        """已完成的重命名是否失效：删除任务后重新下载同一种子，原文件名会
+        再次出现而目标文件不存在（#1158）。"""
+        names = {
+            str(item.get("name", "")).replace("\\", "/")
+            for item in await self.client.get_torrent_files(torrent_hash)
+        }
+        return prepared.source_path in names and prepared.target_path not in names
+
     async def _run_ordinary_rename(
         self,
         *,
@@ -899,10 +910,24 @@ class RevisionSaga:
                         prepared=prepared,
                     )
                 if active.state == "done":
-                    return MediaRenameReport(
-                        result=RenameResult(RenameOutcome.ALREADY_APPLIED),
-                        prepared=prepared,
-                    )
+                    if not await self._source_reappeared(info["hash"], prepared):
+                        return MediaRenameReport(
+                            result=RenameResult(RenameOutcome.ALREADY_APPLIED),
+                            prepared=prepared,
+                        )
+                    if not await db.rename_operation.reopen_done(
+                        active.id,
+                        before=datetime.now(UTC)
+                        - timedelta(seconds=_PENDING_RENAME_COOLDOWN),
+                    ):
+                        return MediaRenameReport(
+                            result=RenameResult(
+                                RenameOutcome.RETRYABLE_FAILURE,
+                                detail="downloader still lists the original name",
+                            ),
+                            prepared=prepared,
+                        )
+                    active = await db.rename_operation.get(active.id) or active
                 if active.state == "conflict":
                     conflict = active
                     claimed = None
