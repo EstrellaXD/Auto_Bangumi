@@ -158,12 +158,12 @@ class RequestURL:
             base_headers["Accept"] = "application/xml, text/xml, */*"
         return base_headers
 
-    async def get_url(self, url, retry=3):
+    async def get_url(self, url, retry=3, headers: dict[str, str] | None = None):
         assert self._client is not None, (
             "RequestURL must be used as an async context manager"
         )
         try_time = 0
-        headers = await _apply_http_hooks(url, self._get_headers(url))
+        headers = await _apply_http_hooks(url, self._get_headers(url) | (headers or {}))
         while True:
             try:
                 req = await self._client.get(url=url, headers=headers)
