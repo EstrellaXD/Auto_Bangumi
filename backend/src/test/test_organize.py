@@ -25,6 +25,7 @@ from ab_sdk.testing import RecordingBus, create_plugin
 from module.downloader import DownloadClient
 from module.downloader.path import check_files
 from module.manager import renamer as renamer_module
+from module.manager import revision_saga
 from module.manager.renamer import Renamer
 from module.manager.revision_policy import CoreConflictPolicy
 from module.models import EpisodeFile, SubtitleFile
@@ -182,6 +183,33 @@ async def test_rename_plugin_removed_mid_tick_keeps_tick_strategy(plugins, renam
     ]
     assert renamed == ["Anime E1.mkv", "Anime E1.zh.ass"]
     renamer.client.client.add_tag.assert_awaited_once_with("h1", "ab:renamed")
+
+
+async def test_rename_redownloaded_torrent_renames_and_publishes_again(
+    plugins, renamer, monkeypatch
+):
+    """#1158：删除任务与文件后重新下载同一种子，旧的 done 记录不能当作已改名。"""
+    client = renamer.client.client
+    add_strategy(plugins.registry, "custom", lambda f: f"{f.title} E1{f.suffix}")
+
+    await run(renamer, "custom")
+    # 刚改完名时文件列表可能还是旧的：等冷却时间过去，不重复改名也不算完成
+    await run(renamer, "custom")
+    assert client.add_tag.await_count == 1
+    assert len(published(plugins.bus, TorrentOrganized)) == 1
+
+    monkeypatch.setattr(revision_saga, "_PENDING_RENAME_COOLDOWN", 0)
+    await run(renamer, "custom")
+
+    media_renames = [
+        c.kwargs["new_path"]
+        for c in client.torrents_rename_file.await_args_list
+        if c.kwargs["old_path"] == NAME
+    ]
+    assert media_renames == ["Anime E1.mkv"] * 2
+    first, second = published(plugins.bus, TorrentOrganized)
+    assert first == second
+    assert second.files[0] == OrganizedFile(f"{SAVE_PATH}/Anime E1.mkv", "media")
 
 
 async def test_rename_none_publishes_organized_once_per_process(plugins, renamer):
