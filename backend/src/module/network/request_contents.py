@@ -64,10 +64,6 @@ class RequestContent(RequestURL):
     async def post_files(self, _url, data: dict, files: dict):
         return await self.post_form(_url, data, files)
 
-    async def get_html(self, _url):
-        resp = await self.get_url(_url)
-        return resp.text if resp else None
-
     async def get_content(self, _url):
         req = await self.get_url(_url)
         if req:
