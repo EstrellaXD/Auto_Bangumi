@@ -18,7 +18,8 @@ RULES = [
     r"(.*)[\[\ E](\d{1,4}(?:\.\d{1,2})?)(?:v\d{1,2})?(?: )?(?:END)?[\]\ ](.*)",
     r"(.*)\[(?:第)?(\d{1,4}(?:\.\d{1,2})?)[话集話](?:END)?\](.*)",
     r"(.*)第?(\d{1,4}(?:\.\d{1,2})?)[话話集](?:END)?(.*)",
-    r"(.*)(?:S\d{2})?EP?(\d{1,4}(?:\.\d{1,2})?)(.*)",
+    # 小数部分必须完整匹配，避免把 E01.2025 或 E01.1080p 读成 E01.20 或 E01.10。
+    r"(.*)(?:S\d{2})?EP?(\d{1,4}(?:\.\d{1,2}(?!\d))?)(.*)",
 ]
 
 COMPILED_RULES = [re.compile(rule, re.I) for rule in RULES]
@@ -54,10 +55,15 @@ def get_group(group_and_title) -> tuple[str | None, str]:
         return None, n[0]
 
 
-def get_season_and_title(season_and_title) -> tuple[str, int]:
+def get_season_and_title(season_and_title, group: str | None = None) -> tuple[str, int]:
     title = re.sub(r"([Ss]|Season )\d{1,3}", "", season_and_title).strip()
     match = re.search(r"([Ss]|Season )(\d{1,3})", season_and_title, re.I)
     season = int(match.group(2)) if match else 1
+    # 只去掉 [字幕组].标题.S01 里的分隔点，保留标题本身的标点。
+    if match and season_and_title.endswith(f".{match.group()}"):
+        title = title.removesuffix(".")
+        if group:
+            title = title.removeprefix(".")
     return title, season
 
 
@@ -158,10 +164,8 @@ def _torrent_parser_impl(
             match_obj = compiled_rule.match(match_name)
             if match_obj:
                 group, title = get_group(match_obj.group(1))
-                if not season:
-                    title, season = get_season_and_title(title)
-                else:
-                    title, _ = get_season_and_title(title)
+                title, file_season = get_season_and_title(title, group)
+                season = season or file_season
                 # regex group(2) is always the numeric episode string here (no
                 # optional groups); pydantic coerces it to int/float on
                 # construction (e.g. "01" -> 1, "48.5" -> 48.5).
