@@ -17,6 +17,16 @@ from .schema import (
 
 logger = logging.getLogger(__name__)
 
+# OpenAI 推理模型只接受默认 temperature，传 0 会被 API 以 400 拒绝。
+_REASONING_MODEL_PREFIXES = ("gpt-5", "gpt-6", "o1", "o3", "o4")
+
+
+def _sampling_kwargs(model: str) -> dict:
+    """temperature 置 0 让结果更稳定可复现；推理模型不传。"""
+    if model.startswith(_REASONING_MODEL_PREFIXES):
+        return {}
+    return {"temperature": 0}
+
 
 class OpenAIAdapter(LLMProviderAdapter):
     """任意 OpenAI 兼容端点（官方 API、DeepSeek、Ollama、OneAPI 等）。"""
@@ -27,7 +37,7 @@ class OpenAIAdapter(LLMProviderAdapter):
         auth_kind="api_key",
         builtin=True,
         needs_base_url=True,
-        default_model="gpt-5-mini",
+        default_model="gpt-6.1-terra",
     )
 
     def __init__(self, ctx: AdapterContext) -> None:
@@ -61,8 +71,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                     {"role": "user", "content": raw},
                 ],
                 response_format=Episode,
-                # temperature 置 0，让结果更稳定可复现
-                temperature=0,
+                **_sampling_kwargs(self.model),
             )
             parsed = resp.choices[0].message.parsed
         except openai_sdk.OpenAIError as e:
@@ -89,7 +98,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                     {"role": "user", "content": raw},
                 ],
                 response_format={"type": "json_object"},
-                temperature=0,
+                **_sampling_kwargs(self.model),
             )
             content = resp.choices[0].message.content
         except openai_sdk.OpenAIError as e:

@@ -4,6 +4,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from module.api.config import _restore_masked, _sanitize_dict
 from module.models.config import LLM, LLMProviderOverride
 from module.parser.analyser.llm import LLMParser
@@ -86,6 +88,22 @@ class TestJsonObjectFallback:
         # schema 字段清单进入系统提示词
         assert "title_en" in kwargs["messages"][0]["content"]
 
+    @pytest.mark.parametrize(
+        ("model", "expects_temperature"),
+        [("deepseek-chat", True), ("gpt-5-mini", False)],
+    )
+    async def test_json_object_mode_temperature(self, model, expects_temperature):
+        parser = LLMParser(api_key="sk-test", provider="deepseek", model=model)
+        mock_create = AsyncMock(return_value=self._completion(json.dumps(EPISODE_DICT)))
+        parser._openai_client.chat.completions.create = mock_create
+
+        assert await parser.parse("[G] Test - 05 [1080p]") == EPISODE_DICT
+        kwargs = mock_create.call_args.kwargs
+        if expects_temperature:
+            assert kwargs["temperature"] == 0
+        else:
+            assert "temperature" not in kwargs
+
     async def test_json_object_mode_invalid_json_returns_none(self):
         parser = LLMParser(api_key="sk-test", provider="minimax", model="m")
         parser._openai_client.chat.completions.create = AsyncMock(
@@ -134,7 +152,7 @@ class TestLLMEffective:
 
     def test_effective_blank_override_fields_stay_blank(self):
         """有覆盖项时不跨提供商回退到扁平 openai 字段：空模型保持空，
-        由适配器回退到本提供商默认（避免把 gpt-5-mini 发给 Kimi）。"""
+        由适配器回退到本提供商默认（避免把 openai 的默认型号发给 Kimi）。"""
         conf = LLM(
             provider="kimi",
             api_key="flat-key",

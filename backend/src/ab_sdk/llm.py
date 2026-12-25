@@ -84,7 +84,7 @@ class LLMProviderAdapter(ABC):
     def __init__(self, ctx: AdapterContext) -> None:
         self.ctx = ctx
         # 模型留空时回退到本提供商的默认型号（预设/插件各有自己的默认，
-        # 不会误用 openai 的 gpt-5-mini）。
+        # 不会误用 openai 的默认型号）。
         self.model = ctx.model or self.info.default_model
 
     @abstractmethod
