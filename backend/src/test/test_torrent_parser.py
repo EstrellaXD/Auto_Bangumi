@@ -233,6 +233,21 @@ class TestMovieFile:
         assert bf.episode_type == "episode"
 
 
+@pytest.mark.parametrize(
+    ("file_name", "season", "episode"),
+    [
+        ("[Snow-Raws] 進撃の巨人 Season 2 第26話 (BD 1920x1080).mkv", 2, 26),
+        ("进击的巨人 S02E01 第26話 [1080p].mkv", 2, 1),
+        ("第03話.mkv", 1, 3),
+    ],
+)
+def test_explicit_episode_marker_wins_over_bare_number(file_name, season, episode):
+    """#1156：标题里的其它数字不能当作集数，SxxExx 仍优先于“第N話”。"""
+    ep = torrent_parser(file_name)
+    assert ep is not None
+    assert (ep.season, ep.episode) == (season, episode)
+
+
 class TestGetPathBasename:
     def test_regular_path(self):
         assert get_path_basename("/path/to/file.txt") == "file.txt"
