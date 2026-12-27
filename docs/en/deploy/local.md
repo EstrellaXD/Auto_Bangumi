@@ -25,12 +25,14 @@ cd AutoBangumi
 
 ## Create Virtual Environment and Install Dependencies
 
-Ensure you have Python 3.10+ and pip installed locally.
+Ensure you have Python 3.14 and pip installed locally.
+
+On Windows, replace `env/bin/` with `env\Scripts\` and `python3.14` with `py -3.14` in the commands below.
 
 ```bash
 cd src
-python3 -m venv env
-env/bin/pip install -r requirements.txt
+python3.14 -m venv env
+env/bin/pip install -r ../requirements.txt
 ```
 
 ## Create Configuration and Data Directories
@@ -43,8 +45,10 @@ mkdir data
 ## Run AutoBangumi
 
 ```bash
-python3 main.py
+env/bin/python main.py
 ```
+
+Then open `http://127.0.0.1:7892` in your browser. The `0.0.0.0` in the log means that the server listens on all network interfaces. It is not an address you can open.
 
 
 ## Windows Auto-Start on Boot
@@ -52,8 +56,8 @@ python3 main.py
 You can use `nssm` for auto-start on boot. Example with `nssm`:
 
 ```powershell
-nssm install AutoBangumi (Get-Command python).Source
+nssm install AutoBangumi (Get-Item .\env\Scripts\python.exe).FullName
 nssm set AutoBangumi AppParameters (Get-Item .\main.py).FullName
-nssm set AutoBangumi AppDirectory (Get-Item ..).FullName
+nssm set AutoBangumi AppDirectory (Get-Item .).FullName
 nssm set AutoBangumi Start SERVICE_DELAYED_AUTO_START
 ```
