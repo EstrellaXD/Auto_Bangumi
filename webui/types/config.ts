@@ -236,7 +236,7 @@ export const initConfig: Config = {
     enable: false,
     provider: 'openai',
     api_key: '',
-    model: 'gpt-5-mini',
+    model: 'gpt-6.1-terra',
     base_url: '',
     mode: 'fallback',
     // 与 backend/src/module/models/config.py 的 LLM 默认值保持一致

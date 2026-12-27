@@ -28,7 +28,7 @@ LLMパーサーは、正規表現解析が失敗した場合やより高品質�
 | `enable` | LLM解析を有効化 | 真偽値 | LLM解析を有効化 | `false` |
 | `provider` | provider ID | 文字列 | provider | `openai` |
 | `api_key` | 内蔵OpenAI providerのAPI Key | 文字列 | API Key | `""` |
-| `model` | モデル名 | 文字列 | モデル | `gpt-5-mini` |
+| `model` | モデル名 | 文字列 | モデル | `gpt-6.1-terra` |
 | `base_url` | OpenAI互換エンドポイント | 文字列 | API URL | `""` |
 | `mode` | `fallback` または `primary` | 文字列 | 解析モード | `fallback` |
 | `timeout` | リクエストタイムアウト | 数値（秒） | 詳細設定 | `20` |
