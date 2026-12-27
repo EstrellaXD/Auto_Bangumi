@@ -242,6 +242,25 @@ class RenameOperationDatabase:
         await self.session.commit()
         return bool(rowcount(result))
 
+    async def reopen_done(self, operation_id: int | None, *, before: datetime) -> bool:
+        """把 ``before`` 之前完成的记录改回 retry；刚完成的记录不动，因为下载器
+        的文件列表可能还没更新。版本替换留下的记录也按普通重命名重做。"""
+
+        if operation_id is None:
+            return False
+        result = await self.session.execute(
+            update(RenameOperation)
+            .where(
+                col(RenameOperation.id) == operation_id,
+                col(RenameOperation.state) == "done",
+                col(RenameOperation.updated_at) <= before,
+            )
+            .values(kind="conflict", state="retry", retry_at=None, updated_at=utc_now())
+            .execution_options(synchronize_session="fetch")
+        )
+        await self.session.commit()
+        return bool(rowcount(result))
+
     async def claim_replacement_lease(
         self,
         operation_id: int | None,

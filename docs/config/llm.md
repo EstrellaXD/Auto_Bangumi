@@ -40,7 +40,7 @@ LLM 调用会使用应用的 [代理设置](/config/proxy)。
 | `enable` | 启用 LLM 解析 | 布尔值 | 启用 LLM 解析 | `false` |
 | `provider` | provider ID | 字符串 | 服务商 | `openai` |
 | `api_key` | 内置 OpenAI provider 的 API Key | 字符串 | API 密钥 | `""` |
-| `model` | 模型名称 | 字符串 | 模型 | `gpt-5-mini` |
+| `model` | 模型名称 | 字符串 | 模型 | `gpt-6.1-terra` |
 | `base_url` | OpenAI 兼容端点 | 字符串 | API 地址 | `""` |
 | `mode` | `fallback` 或 `primary` | 字符串 | 解析模式 | `fallback` |
 | `timeout` | 请求超时 | 数字（秒） | 高级设置 | `20` |

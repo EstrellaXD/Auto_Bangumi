@@ -44,7 +44,7 @@ class LLMParser:
         self,
         api_key: str,
         provider: str = "openai",
-        model: str = "gpt-5-mini",
+        model: str = "gpt-6.1-terra",
         base_url: str = "",
         timeout: float = 20.0,
     ) -> None:
