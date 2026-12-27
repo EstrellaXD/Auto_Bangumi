@@ -25,12 +25,14 @@ cd AutoBangumi
 
 ## 创建虚拟环境并安装依赖
 
-确保本地已安装 Python 3.10+ 和 pip。
+确保本地已安装 Python 3.14 和 pip。
+
+在 Windows 上，把下文的 `env/bin/` 换成 `env\Scripts\`，`python3.14` 换成 `py -3.14`。
 
 ```bash
 cd src
-python3 -m venv env
-env/bin/pip install -r requirements.txt
+python3.14 -m venv env
+env/bin/pip install -r ../requirements.txt
 ```
 
 ## 创建配置和数据目录
@@ -43,8 +45,10 @@ mkdir data
 ## 运行 AutoBangumi
 
 ```bash
-python3 main.py
+env/bin/python main.py
 ```
+
+启动后在浏览器打开 `http://127.0.0.1:7892`。日志中的 `0.0.0.0` 表示监听所有网络接口，不能直接用作访问地址。
 
 
 ## Windows 开机自启
@@ -52,8 +56,8 @@ python3 main.py
 可以使用 `nssm` 实现开机自启。使用 `nssm` 的示例：
 
 ```powershell
-nssm install AutoBangumi (Get-Command python).Source
+nssm install AutoBangumi (Get-Item .\env\Scripts\python.exe).FullName
 nssm set AutoBangumi AppParameters (Get-Item .\main.py).FullName
-nssm set AutoBangumi AppDirectory (Get-Item ..).FullName
+nssm set AutoBangumi AppDirectory (Get-Item .).FullName
 nssm set AutoBangumi Start SERVICE_DELAYED_AUTO_START
 ```
