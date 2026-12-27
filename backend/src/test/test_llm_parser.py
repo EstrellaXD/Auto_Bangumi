@@ -153,7 +153,7 @@ class TestOpenAIProvider:
         parser._openai_client.chat.completions.parse = mock_parse
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
-        kwargs = mock_parse.await_args.kwargs
+        kwargs = mock_parse.call_args.kwargs
         if expects_temperature:
             assert kwargs["temperature"] == 0
         else:

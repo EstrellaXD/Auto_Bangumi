@@ -30,7 +30,7 @@ Section: `llm`
 | `enable` | Enable LLM parsing | boolean | Enable LLM Parsing | `false` |
 | `provider` | Provider ID | string | Provider | `openai` |
 | `api_key` | API key for built-in OpenAI provider | string | API Key | `""` |
-| `model` | Model name | string | Model | `gpt-5-mini` |
+| `model` | Model name | string | Model | `gpt-6.1-terra` |
 | `base_url` | OpenAI-compatible endpoint | string | Base URL | `""` |
 | `mode` | `fallback` or `primary` | string | Parse Mode | `fallback` |
 | `timeout` | Request timeout | number seconds | Advanced Settings | `20` |
