@@ -803,6 +803,171 @@ class TestDeliverText:
 
 
 # ---------------------------------------------------------------------------
+# ServerChanProvider (Turbo / Server酱³ / Server酱 Max)
+# ---------------------------------------------------------------------------
+
+
+class TestServerChanProvider:
+    def test_max_key_uses_max_ft07_endpoint_and_preserves_case(self):
+        key = "scx-12345-AbCdEfGhIjKlMnOpQrStUvWx"
+        config = ProviderConfig(type="server-chan", enabled=True, token=key)
+        provider = ServerChanProvider(config)
+
+        assert (
+            provider.notification_url
+            == "https://12345.max.ft07.com/scx-12345-AbCdEfGhIjKlMnOpQrStUvWx.send"
+        )
+
+    def test_max_key_trims_surrounding_whitespace(self):
+        config = ProviderConfig(
+            type="server-chan",
+            enabled=True,
+            token="  scx-12345-AbCdEfGhIjKlMnOpQrStUvWx \n",
+        )
+        provider = ServerChanProvider(config)
+
+        assert (
+            provider.notification_url
+            == "https://12345.max.ft07.com/scx-12345-AbCdEfGhIjKlMnOpQrStUvWx.send"
+        )
+
+    def test_max_key_accepts_20_digit_uid(self):
+        key = "scx-12345678901234567890-AbCd"
+        config = ProviderConfig(type="server-chan", enabled=True, token=key)
+        provider = ServerChanProvider(config)
+
+        assert (
+            provider.notification_url
+            == "https://12345678901234567890.max.ft07.com/scx-12345678901234567890-AbCd.send"
+        )
+
+    def test_sc3_and_turbo_keys_trim_whitespace(self):
+        sc3 = ServerChanProvider(
+            ProviderConfig(
+                type="server-chan", enabled=True, token="  sctp12345tAbCdEf  "
+            )
+        )
+        assert (
+            sc3.notification_url
+            == "https://12345.push.ft07.com/send/sctp12345tAbCdEf.send"
+        )
+
+        turbo = ServerChanProvider(
+            ProviderConfig(
+                type="server-chan", enabled=True, token="\tSCT12345TAbCdEf\n"
+            )
+        )
+        assert turbo.notification_url == "https://sctapi.ftqq.com/SCT12345TAbCdEf.send"
+
+    def test_uppercase_scx_prefix_is_case_sensitive(self):
+        config = ProviderConfig(
+            type="server-chan", enabled=True, token="SCX-12345-AbCdEf"
+        )
+        provider = ServerChanProvider(config)
+
+        assert (
+            provider.notification_url == "https://sctapi.ftqq.com/SCX-12345-AbCdEf.send"
+        )
+
+    @pytest.mark.parametrize(
+        "bad_key",
+        [
+            "scx-0-abc",
+            "scx-01-abc",
+            "scx-abc-def",
+            "scx-1-",
+            "scx-1-   ",
+            "scx-1",
+            "scx-",
+            "scx-123456789012345678901-abc",
+            "scx-1-foo\nbar",
+        ],
+    )
+    def test_invalid_max_key_raises_without_fallback_or_leak(self, bad_key: str):
+        config = ProviderConfig(type="server-chan", enabled=True, token=bad_key)
+
+        with pytest.raises(ValueError) as exc_info:
+            ServerChanProvider(config)
+
+        err_msg = str(exc_info.value)
+        assert bad_key.strip() not in err_msg
+        assert "sctapi.ftqq.com" not in err_msg
+        assert "max.ft07.com" not in err_msg
+
+    @pytest.mark.parametrize(
+        ("token", "expected_url"),
+        [
+            (
+                "scx-12345-AbCdEfGhIjKlMnOpQrStUvWx",
+                "https://12345.max.ft07.com/scx-12345-AbCdEfGhIjKlMnOpQrStUvWx.send",
+            ),
+            (
+                "sctp12345tAbCdEf",
+                "https://12345.push.ft07.com/send/sctp12345tAbCdEf.send",
+            ),
+            (
+                "SCT12345TAbCdEf",
+                "https://sctapi.ftqq.com/SCT12345TAbCdEf.send",
+            ),
+        ],
+    )
+    async def test_send_posts_real_http_request_via_mock_transport(
+        self, token: str, expected_url: str
+    ):
+        import urllib.parse
+
+        import httpx2
+
+        captured: list[httpx2.Request] = []
+
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            captured.append(request)
+            return httpx2.Response(
+                200,
+                json={"code": 0, "message": "ok", "data": {"pushid": "1"}},
+            )
+
+        config = ProviderConfig(type="server-chan", enabled=True, token=token)
+        provider = ServerChanProvider(config)
+        notification = Notification(
+            official_title="Frieren",
+            season=1,
+            episode=12,
+            poster_path="",
+        )
+
+        transport = httpx2.MockTransport(handler)
+        async with httpx2.AsyncClient(transport=transport) as client:
+            provider._http._client = client
+            ok = await provider.send(notification)
+
+        assert ok is True
+        assert len(captured) == 1
+        req = captured[0]
+        assert req.method == "POST"
+        assert str(req.url) == expected_url
+        assert "application/x-www-form-urlencoded" in req.headers["content-type"]
+        form = urllib.parse.parse_qs(req.content.decode("utf-8"))
+        assert form["title"] == ["Frieren"]
+        assert "第1季" in form["desp"][0]
+        assert "第12集" in form["desp"][0]
+
+    async def test_test_provider_config_rejects_invalid_max_key_cleanly(self):
+        bad_key = "scx-0-secretLeakCheck"
+        config = ProviderConfig(type="server-chan", enabled=True, token=bad_key)
+
+        with patch.object(
+            RequestContent, "post_data", new_callable=AsyncMock
+        ) as mock_post:
+            success, message = await NotificationManager.test_provider_config(config)
+
+        assert success is False
+        mock_post.assert_not_called()
+        assert bad_key not in message
+        assert "sctapi.ftqq.com" not in message
+
+
+# ---------------------------------------------------------------------------
 # Config Migration
 # ---------------------------------------------------------------------------
 
