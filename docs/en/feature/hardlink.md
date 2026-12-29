@@ -90,11 +90,12 @@ AB collects all problems of one torrent into one notification. The notification 
 The plugin processes only torrents that AB organizes after you enable it. For files that you downloaded before, start a backfill:
 
 1. Open **Settings**. Find the "Hardlink backfill" section at the end of the section list. This section shows only while the plugin runs.
-2. Click **Link existing files**.
+2. Use **Choose a subfolder** to navigate to a series or season. Check the displayed path and click **Link selected folder**. For a full backfill, check **All folders** and click **Link all folders**.
 
-AB finds all `.mp4`, `.mkv`, `.ass` and `.srt` files below `source_root`. Then it shows four counts: linked, existing, conflict and failed. The backfill runs only when you click the button. It does not send notifications. AB does not process a file again if it is already linked. The backfill reads the download root on the AB side directly and does not use `path_map`.
+AB scans the selected folder and its descendants for `.mp4`, `.mkv`, `.ass` and `.srt` files. It reports counts for linked, existing, conflicting and failed files. It skips existing links and restores manually removed links in the selected scope. Folder selection does not follow symlinks. Backfill uses the local download root directly, without path mapping or notifications.
 
-You can also call `POST /api/v1/plugins/hardlink/backfill`. It returns the same counts.
+`GET /api/v1/plugins/hardlink/backfill/folders` lists immediate subfolders. Optionally pass a relative `folder` query parameter. Send `{"folder":"Show/Season 1"}` to `POST /api/v1/plugins/hardlink/backfill/folder` to backfill that season only. The original `POST /api/v1/plugins/hardlink/backfill` still processes the full download root.
+
 
 ## Deleted Torrents
 
