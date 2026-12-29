@@ -19,10 +19,10 @@ import secrets
 import shutil
 import stat
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import ClassVar, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ab_sdk import Plugin, points, provider, subscribe
@@ -36,6 +36,45 @@ LINK_TIMEOUT = 3600.0
 # ponytail: 补链按扩展名挑文件，与宿主 media_files 的 core 实现同一组；插件不能
 # import module.*，若用户在 plugins.slots.media_files 换了实现，这里需要改为经 SDK 查询
 BACKFILL_SUFFIXES = frozenset({".mp4", ".mkv", ".ass", ".srt"})
+
+
+class BackfillFolder(BaseModel, extra="forbid"):
+    folder: str = Field(min_length=1)
+
+
+def _directory(root: Path, folder: str | None) -> Path:
+    current = root
+    if folder is not None:
+        for part in folder.split("/"):
+            if (
+                not part.strip()
+                or part.strip() in {".", ".."}
+                or "\\" in part
+                or "\x00" in part
+                or PureWindowsPath(part).drive
+            ):
+                raise HTTPException(422, "Invalid relative folder")
+            current /= part
+            if current.is_symlink() or current.is_junction():
+                raise HTTPException(422, "Cannot follow a linked folder")
+    if not current.is_dir():
+        raise HTTPException(404, "Folder not found")
+    return current
+
+
+def _list_folders(root: Path, folder: str | None) -> list[str]:
+    directory = _directory(root, folder)
+    try:
+        return sorted(
+            (
+                p.name
+                for p in directory.iterdir()
+                if p.is_dir(follow_symlinks=False) and not p.is_junction()
+            ),
+            key=str.casefold,
+        )
+    except OSError as exc:
+        raise HTTPException(403, "Cannot read folder") from exc
 
 
 class PathMap(BaseModel):
@@ -246,16 +285,40 @@ class HardlinkPlugin(Plugin[Options]):
                 )
             )
 
-    async def backfill(self) -> dict[Status, int]:
-        """把下载根目录下已有的正片与字幕补链到媒体库（只在用户触发时运行）。"""
+    def _backfill_files(self, folder: str | None) -> list[Path]:
         root = Path(self.config.source_root)
-        files = await asyncio.to_thread(
-            lambda: sorted(
+        if folder is None:
+            return sorted(
                 p
                 for p in root.rglob("*")
                 if p.is_file() and p.suffix.lower() in BACKFILL_SUFFIXES
             )
-        )
+
+        scope = _directory(root, folder)
+        library = Path(self.config.library_root).resolve()
+
+        def read_error(exc: OSError) -> None:
+            raise HTTPException(403, "Cannot read folder") from exc
+
+        files = []
+        for parent, dirs, names in scope.walk(on_error=read_error):
+            dirs[:] = [name for name in dirs if not (parent / name).is_junction()]
+            target = library / parent.relative_to(root)
+            if target.resolve() != target:
+                raise HTTPException(
+                    409, "The library folder points to a different location"
+                )
+            for name in names:
+                path = parent / name
+                if path.suffix.lower() in BACKFILL_SUFFIXES and path.is_file(
+                    follow_symlinks=False
+                ):
+                    files.append(path)
+        return sorted(files)
+
+    async def backfill(self, folder: str | None = None) -> dict[Status, int]:
+        """把下载根目录下已有的正片与字幕补链到媒体库（只在用户触发时运行）。"""
+        files = await asyncio.to_thread(self._backfill_files, folder)
         counts: dict[Status, int] = {
             "linked": 0,
             "exists": 0,
@@ -271,6 +334,16 @@ class HardlinkPlugin(Plugin[Options]):
     @provider(points.API_ROUTER, id="api")
     def api(self) -> APIRouter:
         router = APIRouter()
+
+        @router.get("/backfill/folders")
+        async def list_folders(folder: str | None = None) -> list[str]:
+            return await asyncio.to_thread(
+                _list_folders, Path(self.config.source_root), folder
+            )
+
+        @router.post("/backfill/folder")
+        async def backfill_folder(data: BackfillFolder) -> dict[Status, int]:
+            return await self.backfill(data.folder)
 
         @router.post("/backfill")
         async def backfill() -> dict[Status, int]:

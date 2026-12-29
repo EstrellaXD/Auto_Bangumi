@@ -336,3 +336,131 @@ async def test_on_organized_publishes_linked_only_when_file_placed(roots):
     assert [(e.kind, e.torrent_hash) for e in ctx.bus.published] == [
         ("hardlink.linked", "h1")
     ]
+
+
+@pytest.fixture
+def backfill_api(roots):
+    plugin, _ = make_plugin(roots)
+    app = FastAPI()
+    app.include_router(plugin.api())
+    with TestClient(app) as client:
+        yield client
+
+
+def test_backfill_only_selected_work_and_preserve_other_deletions(roots, backfill_api):
+    downloads, library = roots
+    first = "Bangumi/春天与海 (2026)"
+    second = "Bangumi/春天与海 (2026) 特别篇"
+    media = write(downloads / first / "Season 1/01.mkv", "one")
+    sub = write(downloads / first / "Season 2/03.zh.ASS", "sub")
+    write(downloads / first / "poster.jpg", "poster")
+    other = write(downloads / second / "Season 1/02.mp4", "two")
+    assert backfill_api.post("/backfill").json()["linked"] == 3
+    for path in (media, sub, other):
+        (library / path.relative_to(downloads)).unlink()
+    listing = backfill_api.get("/backfill/folders", params={"folder": "Bangumi"})
+    assert set(listing.json()) == {
+        "Anime (2024)",
+        "春天与海 (2026)",
+        "春天与海 (2026) 特别篇",
+    }
+    assert not (library / other.relative_to(downloads)).exists()
+    response = backfill_api.post("/backfill/folder", json={"folder": first})
+    assert response.json() == {"linked": 2, "exists": 0, "conflict": 0, "failed": 0}
+    for path in (media, sub):
+        assert path.samefile(library / path.relative_to(downloads))
+    assert not (library / second / "Season 1/02.mp4").exists()
+    assert not (library / first / "poster.jpg").exists()
+    assert (
+        backfill_api.post("/backfill/folder", json={"folder": first}).json()["exists"]
+        == 2
+    )
+    assert backfill_api.post("/backfill").json()["linked"] == 1
+
+
+def test_directory_listing_and_season_scope(roots, backfill_api):
+    downloads, library = roots
+    write(downloads / SEASON / "01.mkv", "source")
+    write(downloads / SEASON / "01.srt", "new")
+    write(library / SEASON / "01.mkv", "custom")
+    write(downloads / "Bangumi/Anime (2024)/Season 2/02.mkv", "s2")
+    assert backfill_api.get("/backfill/folders").json() == ["Bangumi"]
+    assert backfill_api.get("/backfill/folders", params={"folder": SEASON}).json() == []
+    result = backfill_api.post("/backfill/folder", json={"folder": SEASON})
+    assert result.json() == {"linked": 1, "exists": 0, "conflict": 1, "failed": 0}
+    assert (library / SEASON / "01.mkv").read_text() == "custom"
+    assert not (library / "Bangumi/Anime (2024)/Season 2").exists()
+
+
+@pytest.mark.parametrize(
+    "payload", [{}, {"folder": None}, {"folder": " "}, {"path": SEASON}]
+)
+def test_scoped_request_requires_a_folder(roots, backfill_api, payload):
+    downloads, library = roots
+    write(downloads / SEASON / "01.mkv", "source")
+    assert backfill_api.post("/backfill/folder", json=payload).status_code == 422
+    assert not library.exists()
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        "",
+        ".",
+        "..",
+        "../other",
+        "/tmp",
+        "Bangumi/../other",
+        "Bangumi//Season",
+        r"..\other",
+        "C:/other",
+        "missing",
+        "Bangumi/file.mkv",
+    ],
+)
+def test_invalid_selection_never_becomes_full_backfill(roots, backfill_api, folder):
+    downloads, library = roots
+    write(downloads / "Bangumi/file.mkv", "test")
+    assert backfill_api.post(
+        "/backfill/folder", json={"folder": folder}
+    ).status_code in {404, 422}
+    assert backfill_api.get(
+        "/backfill/folders", params={"folder": folder}
+    ).status_code in {404, 422}
+    assert not library.exists()
+
+
+def test_scoped_backfill_rejects_links_to_other_works(roots, backfill_api):
+    downloads, library = roots
+    foreign = write(downloads / "Other/01.mkv", "other")
+    alias = downloads / "Alias"
+    alias.symlink_to(foreign.parent, target_is_directory=True)
+    (downloads / SEASON / "linked-dir").symlink_to(
+        foreign.parent, target_is_directory=True
+    )
+    (downloads / SEASON / "alias.mkv").symlink_to(foreign)
+    assert "Alias" not in backfill_api.get("/backfill/folders").json()
+    assert (
+        backfill_api.post("/backfill/folder", json={"folder": "Alias"}).status_code
+        == 422
+    )
+    assert (
+        backfill_api.get("/backfill/folders", params={"folder": "Alias"}).status_code
+        == 422
+    )
+    assert (
+        backfill_api.post("/backfill/folder", json={"folder": SEASON}).json()["linked"]
+        == 0
+    )
+    assert not library.exists()
+
+
+def test_redirected_library_folder_does_not_touch_sibling(roots, backfill_api):
+    downloads, library = roots
+    write(downloads / SEASON / "01.mkv", "media")
+    other = library / "other"
+    other.mkdir(parents=True)
+    (library / "Bangumi").symlink_to(other, target_is_directory=True)
+    response = backfill_api.post("/backfill/folder", json={"folder": SEASON})
+    assert response.status_code == 409
+    assert list(other.iterdir()) == []
