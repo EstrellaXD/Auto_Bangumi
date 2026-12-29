@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
+from pydantic import AnyHttpUrl
 
 from module.database import Database, get_db
 from module.downloader import DownloadClient, DownloaderPool, resolve_downloader_id
@@ -117,6 +118,25 @@ async def update_rss(
     data: RSSUpdate,
     db: Database = Depends(get_db),
 ):
+    if "url" in data.model_fields_set:
+        data.url = (data.url or "").strip()
+        try:
+            AnyHttpUrl(data.url)
+        except ValueError:
+            return JSONResponse(
+                status_code=422,
+                content={"msg_en": "Invalid feed URL.", "msg_zh": "无效的 RSS 链接。"},
+            )
+        await db.begin_write()
+        existing = await db.rss.search_url(data.url)
+        if existing is not None and existing.id != rss_id:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "msg_en": "This feed URL already exists.",
+                    "msg_zh": "该 RSS 链接已存在。",
+                },
+            )
     if await db.rss.update(rss_id, data):
         return JSONResponse(
             status_code=200,

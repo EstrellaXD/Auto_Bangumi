@@ -1,6 +1,8 @@
 <script lang="ts" setup>
-import { RefreshCw } from '@lucide/vue';
+import { Pencil, RefreshCw } from '@lucide/vue';
 import { type DataTableColumns, NDataTable } from 'naive-ui';
+import AbEditRss from '@/components/ab-edit-rss.vue';
+import AbIconButton from '@/components/basic/ab-icon-button.vue';
 import AbButton from '@/components/basic/ab-button.vue';
 import AbEmpty from '@/components/basic/ab-empty.vue';
 import AbTag from '@/components/basic/ab-tag.vue';
@@ -14,6 +16,10 @@ definePage({
 
 const { t } = useMyI18n();
 const { confirm } = useConfirm();
+const editing = ref<RSS | null>(null);
+onDeactivated(() => {
+  editing.value = null;
+});
 
 const { isMobile } = useBreakpointQuery();
 const { rss, selectedRSS, isRefreshingAll, isLoading } =
@@ -100,28 +106,42 @@ const rssColumns = computed<DataTableColumns<RSS>>(() => [
     },
   },
   {
-    title: t('rss.refresh'),
+    title: t('rss.actions'),
     key: 'actions',
     align: 'center',
-    width: 90,
+    width: 112,
     render(rss: RSS) {
       const isRowRefreshing = refreshingId.value === rss.id;
       const isRowFailed = refreshFailedId.value === rss.id;
-      return h(
-        AbButton,
-        {
-          size: 'sm',
-          variant: isRowFailed ? 'danger' : 'secondary',
-          title: t('rss.refresh'),
-          disabled: isRowRefreshing,
-          onClick: () => onRefreshOne(rss.id),
-        },
-        () =>
-          h(RefreshCw, {
-            size: 14,
-            class: isRowRefreshing ? 'animate-spin' : undefined,
-          })
-      );
+      return h('div', { class: 'flex items-center justify-center gap-x-4' }, [
+        h(
+          AbIconButton,
+          {
+            size: 'sm',
+            label: t('rss.edit'),
+            onClick: () => {
+              editing.value = rss;
+            },
+          },
+          () => h(Pencil, { size: 14 })
+        ),
+        h(
+          AbButton,
+          {
+            size: 'sm',
+            variant: isRowFailed ? 'danger' : 'secondary',
+            title: t('rss.refresh'),
+            'aria-label': t('rss.refresh'),
+            disabled: isRowRefreshing,
+            onClick: () => onRefreshOne(rss.id),
+          },
+          () =>
+            h(RefreshCw, {
+              size: 14,
+              class: isRowRefreshing ? 'animate-spin' : undefined,
+            })
+        ),
+      ]);
     },
   },
 ]);
@@ -169,6 +189,15 @@ function onSelectedRSSUpdate(keys: unknown[]) {
               <div class="rss-card-name">
                 {{ item.name }}
               </div>
+              <AbIconButton
+                size="sm"
+                :label="$t('rss.edit')"
+                @click.stop="
+                  editing = rss.find((row) => row.id === item.id) ?? null
+                "
+              >
+                <Pencil :size="14" />
+              </AbIconButton>
               <AbButton
                 size="sm"
                 :variant="refreshFailedId === item.id ? 'danger' : 'secondary'"
@@ -225,6 +254,7 @@ function onSelectedRSSUpdate(keys: unknown[]) {
         :columns="rssColumns"
         :data="rss"
         :row-key="rssRowKey"
+        :checked-row-keys="selectedRSS"
         :loading="isLoading && rss.length === 0"
         :pagination="false"
         :bordered="false"
@@ -236,6 +266,12 @@ function onSelectedRSSUpdate(keys: unknown[]) {
         </template>
       </NDataTable>
     </ab-container>
+    <AbEditRss
+      v-if="editing"
+      :key="editing.id"
+      :feed="editing"
+      @close="editing = null"
+    />
 
     <!-- 操作栏在卡片下方占位，长列表时 sticky 贴在滚动区底部；样式与下载器页一致 -->
     <Transition name="action-bar">

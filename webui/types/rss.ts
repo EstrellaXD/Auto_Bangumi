@@ -12,6 +12,13 @@ export interface RSS {
   downloader_id: string | null;
 }
 
+export type RSSUpdate = Partial<
+  Pick<
+    RSS,
+    'name' | 'url' | 'parser' | 'aggregate' | 'enabled' | 'downloader_id'
+  >
+>;
+
 export const rssTemplate: RSS = {
   id: 0,
   name: '',
