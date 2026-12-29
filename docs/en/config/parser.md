@@ -11,7 +11,7 @@ Since v3.1, the source parser for each RSS feed is configured when adding or edi
 - **Enable**: enables RSS parsing.
 - **Title parser**: `Classic parser (Stable)` preserves the existing behavior. `Universal parser (Preview)` adds episode ranges, OVAs, movies and mixed collections. The engines never silently fall back to each other.
 - **Language**: preferred parser language. Supported values are `zh`, `jp` and `en`.
-- **Exclude**: global filter rules. Plain strings and regular expressions are supported.
+- **Exclude** accepts plain text and regular expressions. Global exclusions apply to discovery, search and RSS previews, and are copied into new rules. When refreshing or collecting an existing series, its saved exclusions take precedence. An empty rule list excludes nothing at this stage. For example, a series excluding only `1080` can receive 720p releases even when the global list excludes `720`. Plugin filters and release preferences still apply.
 
 ## `config.json`
 

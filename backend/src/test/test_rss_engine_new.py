@@ -870,7 +870,7 @@ class TestRefreshRssConcurrency:
         max_active = 0
         lock = asyncio.Lock()
 
-        async def track_concurrency(rss_item):
+        async def track_concurrency(rss_item, rules):
             nonlocal active_count, max_active
             async with lock:
                 active_count += 1
@@ -910,7 +910,7 @@ class TestRefreshRssPerHostThrottle:
         active: dict[str, int] = {}
         max_active: dict[str, int] = {}
 
-        async def fake_pull(item):
+        async def fake_pull(item, rules):
             host = urlparse(item.url).netloc
             active[host] = active.get(host, 0) + 1
             max_active[host] = max(max_active.get(host, 0), active[host])

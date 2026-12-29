@@ -1,7 +1,6 @@
 import logging
 import xml.etree.ElementTree
 
-from module.conf import settings
 from module.models import Torrent
 from module.utils.filter_pattern import compile_filter
 
@@ -15,19 +14,21 @@ class RequestContent(RequestURL):
     async def get_torrents(
         self,
         _url: str,
-        _filter: str | None = None,
+        _filter: str | list[str] | None = None,
         limit: int | None = None,
         retry: int = 3,
     ) -> list[Torrent]:
         soup = await self.get_xml(_url, retry)
-        if soup:
+        if soup is not None:
             parsed_items = rss_parser(soup)
             torrents: list[Torrent] = []
             # 没有有效过滤词时 pattern 为 None，表示不排除任何种子
             pattern = compile_filter(
-                settings.rss_parser.filter if _filter is None else _filter.split("|")
+                _filter.split("|") if isinstance(_filter, str) else _filter or []
             )
             for _title, torrent_url, homepage in parsed_items:
+                if not _title:
+                    continue
                 if pattern is None or pattern.search(_title) is None:
                     torrents.append(
                         Torrent(name=_title, url=torrent_url, homepage=homepage)

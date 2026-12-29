@@ -83,13 +83,25 @@ class RSSEngine:
         self._filter_cache: dict[str, re.Pattern[str] | None] = {}
 
     @staticmethod
-    async def _get_torrents(rss: RSSItem) -> list[Torrent]:
+    async def _fetch_feed(rss: RSSItem) -> list[Torrent]:
         async with RequestContent() as req:
             torrents = await req.get_torrents(rss.url)
             # Add RSS ID
             for torrent in torrents:
                 torrent.rss_id = rss.id
         return torrents
+
+    async def _get_torrents(self, rss: RSSItem, rules: list[Bangumi]) -> list[Torrent]:
+        torrents = await self._fetch_feed(rss)
+        exclusions = compile_filter(settings.rss_parser.filter)
+        if exclusions is None:
+            return torrents
+        return [
+            item
+            for item in torrents
+            if not exclusions.search(item.name)
+            or self._eligible_rule(item.name, rules) is not None
+        ]
 
     async def get_rss_torrents(self, rss_id: int) -> list[Torrent]:
         rss = await self.db.rss.search_id(rss_id)
@@ -167,11 +179,11 @@ class RSSEngine:
         )
 
     async def _pull_rss_with_status(
-        self, rss_item: RSSItem
+        self, rss_item: RSSItem, rules: list[Bangumi]
     ) -> tuple[list[Torrent], str | None]:
         """拉取订阅的全部条目（不去重），聚合分析与下载匹配共用这一份结果。"""
         try:
-            torrents = await self._get_torrents(rss_item)
+            torrents = await self._get_torrents(rss_item, rules)
             return torrents, None
         except Exception as e:
             logger.warning(f"Failed to fetch RSS {rss_item.name}: {e}")
@@ -184,22 +196,23 @@ class RSSEngine:
             )
         return self._filter_cache[filter_str]
 
+    def _eligible_rule(self, name: str, rules: list[Bangumi]) -> Bangumi | None:
+        matched = match_bangumi_in_list(name, rules)
+        if matched is None:
+            return None
+        pattern = self._get_filter_pattern(matched.filter)
+        return None if pattern and pattern.search(name) else matched
+
     def match_torrent(
         self, torrent: Torrent, bangumi_list: list[Bangumi]
     ) -> Bangumi | None:
-        matched = match_bangumi_in_list(torrent.name, bangumi_list)
+        matched = self._eligible_rule(torrent.name, bangumi_list)
         if matched:
             # 只有通过排除过滤的种子才关联 bangumi_id：被过滤掉的种子
             # 不能挂在番剧名下，否则 OffsetScanner 会用用户明确排除的
             # 剧集来计算 offset 建议。
-            if matched.filter == "":
-                torrent.bangumi_id = matched.id
-                return matched
-            pattern = self._get_filter_pattern(matched.filter)
-            if pattern is None or not pattern.search(torrent.name):
-                torrent.bangumi_id = matched.id
-                return matched
-        return None
+            torrent.bangumi_id = matched.id
+        return matched
 
     @staticmethod
     async def plugin_accepts(torrent: Torrent, bangumi: Bangumi) -> bool:
@@ -386,6 +399,10 @@ class RSSEngine:
         else:
             rss_item = await self.db.rss.search_id(rss_id)
             rss_items = [rss_item] if rss_item else []
+        # Load the active bangumi list once per refresh cycle and match every
+        # torrent against it in memory (this is the job the old module-level
+        # TTL cache existed to do).
+        bangumi_list = await self.db.bangumi.search_all()
         # From RSS Items, fetch all torrents: parallel across hosts, serial
         # (with a delay) within one host so the site never sees a burst (#1026).
         logger.debug("Get %s RSS items", len(rss_items))
@@ -397,7 +414,9 @@ class RSSEngine:
                 if i and RSS_PER_HOST_DELAY:
                     await asyncio.sleep(RSS_PER_HOST_DELAY)
                 async with semaphore:
-                    group_results.append(await self._pull_rss_with_status(item))
+                    group_results.append(
+                        await self._pull_rss_with_status(item, bangumi_list)
+                    )
             return group_results
 
         host_groups: dict[str, list[RSSItem]] = defaultdict(list)
@@ -413,10 +432,6 @@ class RSSEngine:
             for item, result in zip(items, results)
         ]
         now = datetime.now(UTC).isoformat()
-        # Load the active bangumi list once per refresh cycle and match every
-        # torrent against it in memory (this is the job the old module-level
-        # TTL cache existed to do).
-        bangumi_list = await self.db.bangumi.search_all()
         if analyser is not None:
             bangumi_list = await self._analyse_aggregate(
                 analyser, item_results, bangumi_list

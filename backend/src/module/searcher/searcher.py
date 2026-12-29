@@ -55,9 +55,14 @@ class SearchTorrent:
     def __init__(self):
         self.analyser = RSSAnalyser()
 
-    async def search_torrents(self, rss_item: RSSItem) -> list[Torrent]:
+    async def search_torrents(
+        self, rss_item: RSSItem, exclusions: str | None = None
+    ) -> list[Torrent]:
         async with RequestContent() as req:
-            return await req.get_torrents(rss_item.url)
+            return await req.get_torrents(
+                rss_item.url,
+                settings.rss_parser.filter if exclusions is None else exclusions,
+            )
 
     async def _fetch_tmdb_preview(self, title: str) -> tuple[str | None, str | None]:
         """Fetch localized title and poster URL from TMDB for search previews."""
@@ -126,5 +131,5 @@ class SearchTorrent:
 
     async def search_season(self, data: Bangumi, site: str = "mikan") -> list[Torrent]:
         rss_item = self.special_url(data, site)
-        torrents = await self.search_torrents(rss_item)
+        torrents = await self.search_torrents(rss_item, data.filter.replace(",", "|"))
         return [torrent for torrent in torrents if data.title_raw in torrent.name]

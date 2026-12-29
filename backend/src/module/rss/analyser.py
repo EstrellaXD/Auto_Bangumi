@@ -1,6 +1,7 @@
 import logging
 import re
 
+from module.conf import settings
 from module.models import Bangumi, Movie, ResponseModel, RSSItem, Torrent
 from module.network import RequestContent
 from module.parser import TitleParser
@@ -151,7 +152,7 @@ class RSSAnalyser:
 
     async def link_to_data(self, rss: RSSItem) -> Bangumi | Movie | ResponseModel:
         async with RequestContent() as req:
-            torrents = await req.get_torrents(rss.url)
+            torrents = await req.get_torrents(rss.url, settings.rss_parser.filter)
         if not torrents:
             return ResponseModel(
                 status=False,
