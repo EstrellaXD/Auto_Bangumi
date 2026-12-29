@@ -38,6 +38,7 @@ from module.parser import TitleParser
 from module.plugin import host as plugin_host
 from module.plugin.registry import ProviderEntry
 
+from .rename_attempts import RenameAttempts
 from .rename_strategies import NO_RENAME
 from .revision_policy import (
     is_strict_upgrade,
@@ -122,6 +123,7 @@ def _downloader_path(save_path: str, name: str) -> str:
 class Renamer(RevisionSaga):
     def __init__(self, client: DownloadClient):
         self.client = client
+        self._attempts = RenameAttempts(client.instance_id)
         self._parser = TitleParser()
         self.events: list[SystemEvent] = []
         # 本轮各种子的实际重命名 (原路径, 新路径, 类别) 与被跳过的原因
@@ -208,6 +210,7 @@ class Renamer(RevisionSaga):
         """策略给不出名字：保留原文件名，记录原因（本轮结束时通知、不打标签）。"""
         logger.warning("[Renamer] %s 保留原名：%s", path, error)
         self._skipped.setdefault(_hash, str(error))
+        self._attempts.failed(_hash)
         return MediaRenameReport(
             result=RenameResult(RenameOutcome.RETRYABLE_FAILURE, detail=str(error))
         )
@@ -300,6 +303,7 @@ class Renamer(RevisionSaga):
                             logger.warning(f"{media_path} rename failed")
                 else:
                     # 解析失败的媒体文件不会被重命名——不能算处理完成
+                    self._attempts.failed(_hash)
                     all_renamed = False
         if all_renamed and mark_complete and _rename_strategy(method).id != NO_RENAME:
             await self._mark_renamed(_hash, existing_tags)
@@ -381,6 +385,7 @@ class Renamer(RevisionSaga):
             return self._skip(info["hash"], media_path, e)
         if prepared is None:
             logger.warning("%s parse failed", media_path)
+            self._attempts.failed(info["hash"])
             if settings.bangumi_manage.remove_bad_torrent:
                 await self.client.delete_torrent(hashes=info["hash"])
             return MediaRenameReport(
@@ -605,6 +610,7 @@ class Renamer(RevisionSaga):
             return
         if not organized:
             return
+        self._attempts.succeeded(torrent_hash)
         kinds: tuple[tuple[list[str], FileKind], ...] = (
             (media_list, "media"),
             (subtitle_list, "subtitle"),
@@ -832,6 +838,12 @@ class Renamer(RevisionSaga):
             strategy.id,
         )
         renamed_info: list[Notification] = []
+        offset_map = (
+            await self._batch_lookup_offsets(torrents_info) if torrents_info else {}
+        )
+        torrents_info = self._attempts.select(
+            torrents_info, active_replacement_ids, offset_map
+        )
         if not torrents_info:
             logger.debug("Rename process finished: no pending torrents")
             return renamed_info
@@ -839,7 +851,6 @@ class Renamer(RevisionSaga):
         all_files = await asyncio.gather(
             *[self.client.get_torrent_files(info["hash"]) for info in torrents_info]
         )
-        offset_map = await self._batch_lookup_offsets(torrents_info)
         for info, files in zip(torrents_info, all_files):
             torrent_hash = info["hash"]
             torrent_name = info["name"]
@@ -923,6 +934,8 @@ class Renamer(RevisionSaga):
                     collection_complete and final_names,
                 )
             else:
+                if files:
+                    self._attempts.failed(torrent_hash)
                 logger.warning(f"{torrent_name} has no media file")
         async with Database() as db:
             await db.rename_operation.prune_done(

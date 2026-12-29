@@ -86,6 +86,9 @@
 | `eps_complete` | 話数補完を有効化 | 真偽値 | 話数補完 | `false` |
 | `group_tag` | グループタグ追加 | 真偽値 | グループタグ追加 | `false` |
 | `remove_bad_torrent` | エラーTorrent削除 | 真偽値 | 不良Torrent削除 | `false` |
+| `max_rename_attempts` | タスクごとのリネーム失敗回数の上限。0 は無制限 | 0 以上の整数 | リネーム失敗回数の上限 | `0` |
 | `track_orphans` | 未一致Torrentを記録 | 真偽値 | 未一致Torrentを記録 | `true` |
+
+例えば `3` に設定すると、同じダウンローダーの同じタスクが3回失敗した時点で自動再試行を一時停止します。複数ファイルのタスクも1回の処理につき最大1回と数えます。待機中、保存先の競合、進行中の改訂版の置き換えは対象外です。上限に達してもファイルの削除や完了扱いは行いません。不良Torrent削除は別の設定です。回数はメモリーに保持され、設定の保存や AB の再起動でリセットされます。
 
 リネーム方式とリビジョン競合ポリシーは Provider の選択として `plugins.slots` に保存されます：`rename_strategy`（リネーム方式、既定値 `pn`）と `conflict_policy`（`hold` / `replace`、既定値 `hold`）。3.3 の `bangumi_manage.rename_method` と `revision_conflict_policy` は、4.0 へのアップグレード後の初回起動時に自動で移行されます。詳しくは [プラグイン設定](/ja/config/plugins#slots) を参照してください。

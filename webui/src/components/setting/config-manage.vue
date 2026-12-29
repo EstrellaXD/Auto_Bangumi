@@ -77,6 +77,14 @@ const items = computed<SettingItem<BangumiManage>[]>(() => [
     type: 'switch',
   },
   {
+    configKey: 'max_rename_attempts',
+    label: () => t('config.manage_set.max_rename_attempts'),
+    description: t('config.manage_set.rename_attempts_hint'),
+    type: 'input',
+    css: 'w-72',
+    prop: { type: 'number', min: 0, placeholder: '0' },
+  },
+  {
     configKey: 'remove_bad_torrent',
     label: () => t('config.manage_set.delete_bad_torrent'),
     type: 'switch',

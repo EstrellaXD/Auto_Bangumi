@@ -70,6 +70,8 @@
       "auth_failed": "授权失败"
     },
     "manage_set": {
+      "max_rename_attempts": "重命名失败次数上限",
+      "rename_attempts_hint": "0 表示不限。单个任务达到上限后暂停自动尝试。保存设置或重启后重新计数。",
       "delete_bad_torrent": "删除坏种",
       "enable": "启用",
       "eps": "番剧补全",

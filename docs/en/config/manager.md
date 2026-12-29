@@ -88,6 +88,9 @@ Section: `bangumi_manage`
 | `eps_complete` | Enable episode completion | boolean | EPS complete | `false` |
 | `group_tag` | Add subgroup tags | boolean | Add Group Tag | `false` |
 | `remove_bad_torrent` | Delete errored torrents | boolean | Delete Bad Torrent | `false` |
+| `max_rename_attempts` | Maximum failed rename attempts per task, 0 for unlimited | non-negative integer | Maximum failed rename attempts | `0` |
 | `track_orphans` | Track unmatched torrents | boolean | Track Unmatched Torrents | `true` |
+
+With a limit of `3`, automatic retries pause after three failed passes for the same task on the same downloader. A collection counts once per pass. Cooldowns, destination conflicts and active revision replacements do not count. Reaching the limit does not delete files or mark the task as complete. Delete Bad Torrent still applies independently. Counts are kept in memory. Save settings or restart AB to try again after correcting the problem.
 
 The rename method and the revision conflict policy are provider choices. They are stored in `plugins.slots`: `rename_strategy` (rename method, default `pn`) and `conflict_policy` (`hold` / `replace`, default `hold`). On the first start after an upgrade to 4.0, the 3.3 keys `bangumi_manage.rename_method` and `revision_conflict_policy` move there automatically. For details, see [Plugin Settings](/en/config/plugins#slots).

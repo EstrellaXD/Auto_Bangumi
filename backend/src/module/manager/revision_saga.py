@@ -20,6 +20,7 @@ from module.database import Database
 from module.database.bangumi import normalize_save_path
 from module.downloader import DownloadClient, RenameOutcome, RenameResult
 from module.downloader.path import path_to_bangumi
+from module.manager.rename_attempts import RenameAttempts
 from module.models import EpisodeFile, Notification, RenameOperation
 from module.notification import RenameConflictEvent, SystemEvent
 
@@ -66,6 +67,7 @@ class RevisionSaga:
     与本轮重命名记录 ``_moves``。"""
 
     client: DownloadClient
+    _attempts: RenameAttempts
     events: list[SystemEvent]
     _moves: dict[str, list[tuple[str, str, FileKind]]]
 
@@ -1032,4 +1034,5 @@ class RevisionSaga:
                 retry=True,
                 error=report.result.detail or "rename failed verification",
             )
+            self._attempts.failed(info["hash"])
             return report
