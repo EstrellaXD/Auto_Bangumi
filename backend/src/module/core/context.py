@@ -13,6 +13,7 @@ from module.checker import Checker
 from module.conf import VERSION, settings
 from module.downloader.download_client import clear_credential_latch
 from module.downloader.download_client import shutdown as downloader_shutdown
+from module.manager.rename_attempts import reset_rename_attempts
 from module.models import ResponseModel
 from module.network.request_url import reset_shared_client
 from module.notification import DownloaderUnavailableEvent, NotificationManager
@@ -432,6 +433,7 @@ class AppContext:
         # 用户保存了设置即视为已处理凭据问题：解除下载器的凭据失败闩锁，
         # 允许重试（哪怕保存的值没变——qB 侧密码可能被改回来了）。
         clear_credential_latch()
+        reset_rename_attempts()
         self.notifier.rebuild()
         await self.plugins.apply_settings()
         if self.scheduler.running:

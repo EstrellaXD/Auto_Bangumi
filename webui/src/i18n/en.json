@@ -70,6 +70,8 @@
       "auth_failed": "Authorization failed"
     },
     "manage_set": {
+      "max_rename_attempts": "Maximum failed rename attempts",
+      "rename_attempts_hint": "Set to 0 for unlimited attempts. Automatic retries pause per task at the limit. Saving settings or restarting resets the count.",
       "delete_bad_torrent": "Delete Bad Torrent",
       "enable": "Enable",
       "eps": "EPS complete",

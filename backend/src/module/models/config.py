@@ -87,6 +87,11 @@ class BangumiManage(BaseModel):
     enable: bool = Field(default=True, description="Enable bangumi manage")
     eps_complete: bool = Field(default=False, description="Enable eps complete")
     group_tag: bool = Field(default=False, description="Enable group tag")
+    max_rename_attempts: int = Field(
+        default=0,
+        ge=0,
+        description="Maximum failed rename attempts per task (0 = unlimited)",
+    )
     remove_bad_torrent: bool = Field(default=False, description="Remove bad torrent")
     # 关闭后 refresh_rss 不再把未匹配种子入库（孤儿记录）；代价是这些条目
     # 每轮会被重新内存匹配（廉价），好处是后补规则能立即接住仍在源里的旧集

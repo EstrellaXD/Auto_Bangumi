@@ -130,6 +130,7 @@ export const mockConfig = {
     eps_complete: false,
     group_tag: false,
     remove_bad_torrent: false,
+    max_rename_attempts: 0,
     track_orphans: true,
   },
   log: {

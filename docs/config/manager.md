@@ -29,7 +29,10 @@
 | `eps_complete` | 启用剧集补全 | 布尔值 | 番剧补全 | `false` |
 | `group_tag` | 添加字幕组标签 | 布尔值 | 添加组标签 | `false` |
 | `remove_bad_torrent` | 删除错误种子 | 布尔值 | 删除坏种 | `false` |
+| `max_rename_attempts` | 每个任务的重命名失败次数上限，0 表示不限 | 非负整数 | 重命名失败次数上限 | `0` |
 | `track_orphans` | 记录未匹配种子 | 布尔值 | 记录未匹配种子 | `true` |
+
+例如，设为 `3` 时，同一下载器的同一任务累计失败三轮后暂停自动尝试。合集每轮最多计一次，等待冷却、目标冲突和进行中的修订版替换不计入次数。上限本身不会删除文件或标记任务已完成。「删除坏种」仍按原设置执行。计数保存在内存中，修正问题后可保存设置或重启 AB 重新尝试。
 
 重命名方式与版本冲突策略是 Provider 选择，保存在 `plugins.slots`：`rename_strategy`（重命名方式，默认 `pn`）与 `conflict_policy`（`hold` / `replace`，默认 `hold`）。3.3 的 `bangumi_manage.rename_method` 与 `revision_conflict_policy` 在升级到 4.0 后第一次启动时自动迁移。完整说明见 [插件设置](/config/plugins#slots)。
 

@@ -24,6 +24,7 @@ vi.mock('@/store/config', async () => {
     eps_complete: false,
     group_tag: false,
     remove_bad_torrent: false,
+    max_rename_attempts: 0,
     track_orphans: true,
   };
   const pluginsState = {
@@ -41,7 +42,7 @@ vi.mock('@/store/config', async () => {
 const AbSettingStub = defineComponent({
   name: 'AbSettingStub',
   props: {
-    data: { type: [String, Boolean], default: undefined },
+    data: { type: [String, Boolean, Number], default: undefined },
     description: { type: String, default: '' },
     label: { type: [String, Function], required: true },
     prop: { type: Object, default: undefined },
@@ -52,6 +53,35 @@ const AbSettingStub = defineComponent({
 });
 
 describe('config-manage', () => {
+  it('lets users set the maximum number of failed rename attempts', async () => {
+    const wrapper = mount(ConfigManage, {
+      global: {
+        stubs: {
+          'ab-fold-panel': { template: '<section><slot /></section>' },
+          'ab-setting': AbSettingStub,
+        },
+      },
+    });
+    const field = wrapper
+      .findAllComponents(AbSettingStub)
+      .find(
+        (item) =>
+          (item.props('label') as () => string)() ===
+          'config.manage_set.max_rename_attempts'
+      );
+    if (!field) throw new Error('Missing rename attempt limit');
+    expect(field.props('prop')).toMatchObject({ type: 'number', min: 0 });
+    expect(field.props('data')).toBe(0);
+    field.vm.$emit('update:data', 3);
+    const { useConfigStore } = await import('@/store/config');
+    expect(
+      useConfigStore().getSettingGroup('bangumi_manage').value
+        .max_rename_attempts
+    ).toBe(3);
+    field.vm.$emit('update:data', 0);
+    wrapper.unmount();
+  });
+
   it('offers a safe hold default and an explicit higher-revision replacement', async () => {
     const wrapper = mount(ConfigManage, {
       global: {

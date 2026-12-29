@@ -59,6 +59,7 @@ export interface BangumiManage {
   eps_complete: boolean;
   group_tag: boolean;
   remove_bad_torrent: boolean;
+  max_rename_attempts: number;
   track_orphans: boolean;
 }
 export interface Log {
@@ -209,6 +210,7 @@ export const initConfig: Config = {
     eps_complete: true,
     group_tag: true,
     remove_bad_torrent: true,
+    max_rename_attempts: 0,
     track_orphans: true,
   },
   log: {

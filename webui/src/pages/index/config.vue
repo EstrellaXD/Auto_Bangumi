@@ -108,6 +108,8 @@ const baseSections: ConfigSection[] = [
     groups: ['bangumi_manage', 'plugins'],
     keywords: [
       'rename',
+      'retry',
+      '重试',
       'method',
       'eps',
       'group',
@@ -120,6 +122,7 @@ const baseSections: ConfigSection[] = [
       '冲突',
     ],
     keywordKeys: [
+      'config.manage_set.max_rename_attempts',
       'config.manage_set.revision_conflict_policy',
       'config.manage_set.revision_conflict_hold',
       'config.manage_set.revision_conflict_replace',
