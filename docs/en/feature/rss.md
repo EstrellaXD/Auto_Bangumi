@@ -25,8 +25,7 @@ AB automatically updates the connection status on each RSS refresh cycle.
 
 ## Adding Collections
 
-AB provides two manual download methods:
-**Collect** and **Subscribe**.
+When adding an RSS feed, choose **Collect** or **Subscribe**.
 - **Collect** downloads all episodes at once, suitable for completed anime.
 - **Subscribe** adds an automatic download rule with the corresponding RSS link, suitable for ongoing anime.
 
@@ -47,6 +46,15 @@ The **Filter** of a rule excludes torrents. Since 4.0, the built-in `ingest-filt
 ### Common Issues
 
 If a parsing error occurs, it may be due to an incorrect RSS link or an unsupported subtitle group naming format.
+
+## Download an unmatched torrent
+
+Open **Unmatched torrents** on the home page and click **Download** next to an entry. Check the torrent name, download client and destination, then click **Add to download queue**. This submits only that entry and leaves the subscription filters unchanged.
+
+- **Custom folder, keep original names** — Enter a subfolder such as `Shows/Season 2`, or leave it blank to use the download root. If your qBittorrent supports folder browsing, click **Browse** to pick a folder. Check progress in the download client. AB skips automatic organization for these downloads.
+- **An existing rule** — Use the series folder and naming rules. Once added, the entry moves to the series’ torrent list.
+
+**Submitted** means the client accepted the task or already had it. The download may still be in progress. Existing tasks keep their location and associations.
 
 ## Managing Bangumi
 

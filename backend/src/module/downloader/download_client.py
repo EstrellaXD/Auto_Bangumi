@@ -523,6 +523,39 @@ class DownloadClient:
             logger.error(f"Failed to add torrent for {bangumi.official_title}: {e}")
             return AddResult.FAILED
 
+    async def list_directories(self, path: str) -> list[str] | None:
+        """目录浏览是可选能力；不要求 aria2 和已有的第三方插件实现。"""
+        from .client.qb_downloader import QbDownloader
+
+        if isinstance(self.client, QbDownloader):
+            return await self.client.list_directories(path)
+        return None
+
+    async def add_unmatched(self, torrent: Torrent, save_path: str) -> AddResult:
+        """只下载，不伪造规则，不让 Bangumi 自动重命名未识别的文件。"""
+        url = torrent.url if torrent.url.startswith("magnet:") else None
+        content = None
+        if url is None:
+            async with RequestContent() as req:
+                content = await req.get_content(torrent.url)
+            if not content:
+                return AddResult.FAILED
+        try:
+            return await self.client.add_torrents(
+                torrent_urls=url,
+                torrent_files=content,
+                save_path=save_path,
+                category="",
+                tags=None,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed to submit unmatched torrent %s: %s",
+                torrent.id,
+                type(exc).__name__,
+            )
+            return AddResult.FAILED
+
     async def move_torrent(self, hashes, location):
         if not self._supports("can_manage", "move_torrent"):
             return

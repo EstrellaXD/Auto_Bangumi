@@ -6,7 +6,7 @@ import type {
   OffsetSuggestion,
 } from '#/bangumi';
 import type { ApiSuccess } from '#/api';
-import type { Torrent } from '#/torrent';
+import type { OrphanDestination, Torrent } from '#/torrent';
 
 export const apiBangumi = {
   /**
@@ -257,6 +257,30 @@ export const apiBangumi = {
   async getOrphanTorrentCount() {
     const { data } = await axios.get<number>(
       'api/v1/bangumi/torrents/orphans/count'
+    );
+    return data;
+  },
+
+  async orphanDestination(
+    torrentId: number,
+    bangumiId: number | null,
+    folder?: string
+  ) {
+    const { data } = await axios.get<OrphanDestination>(
+      `api/v1/bangumi/torrents/orphans/${torrentId}/destination`,
+      { params: { bangumi_id: bangumiId, folder } }
+    );
+    return data;
+  },
+
+  async downloadOrphanTorrent(
+    torrentId: number,
+    bangumiId: number | null,
+    folder?: string
+  ) {
+    const { data } = await axios.post<ApiSuccess>(
+      `api/v1/bangumi/torrents/orphans/${torrentId}/download`,
+      { bangumi_id: bangumiId, folder }
     );
     return data;
   },
