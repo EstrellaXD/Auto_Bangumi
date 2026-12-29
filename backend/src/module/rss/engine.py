@@ -541,6 +541,12 @@ class RSSEngine:
                 to_persist = [t for t in to_persist if t.bangumi_id is not None]
             await self.db.torrent.add_all(to_persist)
         await self.db.commit()
+        logger.info(
+            "RSS refresh complete: feeds=%d, errors=%d, new=%d",
+            len(item_matches),
+            sum(error is not None for _, _, error, _ in item_matches),
+            sum(len(items) for _, items, _, _ in item_matches),
+        )
         return events
 
     async def download_bangumi(self, bangumi: Bangumi):

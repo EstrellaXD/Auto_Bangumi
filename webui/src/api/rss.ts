@@ -43,7 +43,7 @@ export const apiRSS = {
     return data!;
   },
 
-  async update(rss_id: number, rss: RSS) {
+  async update(rss_id: number, rss: Partial<RSS>) {
     const { data } = await axios.patch<ApiSuccess>(
       `api/v1/rss/update/${rss_id}`,
       rss

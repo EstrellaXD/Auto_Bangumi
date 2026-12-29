@@ -332,6 +332,31 @@ class TestMatchTorrent:
 
 
 class TestRefreshRss:
+    async def test_refresh_logs_one_summary_without_feed_secrets(
+        self, rss_engine, caplog
+    ):
+        await rss_engine.db.rss.add(
+            make_rss_item(url="https://example.org/rss?token=not-for-logs")
+        )
+        caplog.set_level("INFO", logger="module.rss.engine")
+        with patch.object(RSSEngine, "_get_torrents", return_value=[]):
+            await rss_engine.refresh_rss(SingleClientPool(AsyncMock()))
+        summaries = [msg for msg in caplog.messages if "RSS refresh" in msg]
+        assert len(summaries) == 1
+        assert "feeds=1" in summaries[0] and "errors=0" in summaries[0]
+        assert "not-for-logs" not in summaries[0]
+
+    async def test_refresh_summary_counts_failed_feeds(self, rss_engine, caplog):
+        await rss_engine.db.rss.add(make_rss_item())
+        caplog.set_level("INFO", logger="module.rss.engine")
+        with patch.object(
+            RSSEngine, "_get_torrents", side_effect=ConnectionError("offline")
+        ):
+            await rss_engine.refresh_rss(SingleClientPool(AsyncMock()), rss_id=1)
+        assert any(
+            "RSS refresh" in line and "errors=1" in line for line in caplog.messages
+        )
+
     async def test_downloads_matched_torrents(self, rss_engine, mock_qb_client):
         """refresh_rss downloads torrents that match a bangumi rule."""
         # Setup DB

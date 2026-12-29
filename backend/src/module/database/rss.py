@@ -54,6 +54,10 @@ class RSSDatabase:
         if not db_data:
             return False
         dict_data = data.model_dump(exclude_unset=True)
+        if "url" in dict_data and data.url != db_data.url:
+            db_data.connection_status = None
+            db_data.last_checked_at = None
+            db_data.last_error = None
         for key, value in dict_data.items():
             setattr(db_data, key, value)
         self.session.add(db_data)
