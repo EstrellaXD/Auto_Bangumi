@@ -82,6 +82,7 @@ Click **Advanced Settings** in the edit modal to access additional options:
 - **Episode Offset**: Adjust the episode number offset
 - **Filter**: Custom regex filter for torrent matching
 - **Downloader**: the downloader that receives new torrents of this rule. This field shows only when you have more than one downloader. Leave it empty to use the default instance. See [Multiple Downloaders](./downloaders.md)
+- **Download folder** — Enter a relative subfolder such as `Series/Season 4` or a full path under the download root. New tasks use that folder directly. Clear the field to restore automatic naming. Editing this field leaves existing tasks in place. When rules share a folder, only tasks uniquely tagged for the rule are eligible for moves or deletion.
 
 ## Plugin Interface
 

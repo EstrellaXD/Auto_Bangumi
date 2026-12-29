@@ -202,9 +202,7 @@ function emitDeleteFile(deleteFile: boolean) {
 }
 
 function emitApply() {
-  // Copy local changes back to rule before emitting
-  Object.assign(rule.value, localRule.value);
-  emit('apply', rule.value);
+  emit('apply', { ...localRule.value });
 }
 
 function emitEnable() {
@@ -362,6 +360,19 @@ function emitUnarchive() {
           />
         </AbField>
 
+        <AbField
+          class="download-folder"
+          :label="$t('homepage.rule.save_path')"
+          :description="$t('homepage.rule.save_path_hint')"
+        >
+          <ab-input
+            :model-value="localRule.save_path ?? ''"
+            :placeholder="$t('homepage.rule.save_path_auto')"
+            clearable
+            @update:model-value="localRule.save_path = String($event)"
+          />
+        </AbField>
+
         <AbField :label="$t('homepage.rule.preferred_group')">
           <ab-input
             :model-value="localRule.preferred_group ?? ''"
@@ -444,6 +455,17 @@ function emitUnarchive() {
 </template>
 
 <style lang="scss" scoped>
+.download-folder {
+  :deep(.ab-field-main) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  :deep(.ab-field-control .ab-input) {
+    width: 100%;
+  }
+}
+
 // Review warning banner
 .review-collapse {
   display: grid;

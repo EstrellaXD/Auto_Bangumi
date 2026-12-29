@@ -1,13 +1,14 @@
 import logging
 import re
 from os import PathLike
-from pathlib import PureWindowsPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import get_args
 
 from ab_sdk import points
 from ab_sdk.rename import CORE_ID, MediaFiles, MediaKind
 from module.conf import PLATFORM, settings
 from module.models import Bangumi, BangumiUpdate
+from module.models.config import DOWNLOADER_POINT
 from module.models.movie import Movie, MovieUpdate
 from module.plugin import host as plugin_host
 
@@ -154,6 +155,54 @@ def gen_save_path(
     return str(save_path)
 
 
+def rule_subfolder(value: str, root: str) -> str:
+    path_type = PureWindowsPath if PureWindowsPath(root).drive else PurePosixPath
+    base = path_type(root)
+    path = path_type(value.replace("\\", "/"))
+    if not base.is_absolute() or (
+        PureWindowsPath(value).drive and not path.is_absolute()
+    ):
+        raise ValueError("Invalid download directory")
+    if path.anchor:
+        path = path.relative_to(base)
+    if not path.parts or any(
+        part.strip() != part
+        or part.endswith(".")
+        or _ILLEGAL_PATH_CHARS_RE.search(part)
+        for part in path.parts
+    ):
+        raise ValueError("Invalid download subfolder")
+    return path.as_posix()
+
+
+def saved_subfolder(data: Bangumi | BangumiUpdate) -> str | None:
+    if not data.save_path:
+        return None
+    roots = [
+        settings.downloader_instance(item.id).path
+        for item in settings.plugins.instances
+        if item.point == DOWNLOADER_POINT
+    ]
+    for root in sorted(roots, key=len, reverse=True):
+        try:
+            relative = rule_subfolder(data.save_path, root)
+        except ValueError:
+            continue
+        if PureWindowsPath(data.save_path) == PureWindowsPath(
+            gen_save_path(data, root)
+        ):
+            return None
+        return relative
+    return None
+
+
+def rule_save_path(data: Bangumi | BangumiUpdate, root: str, folder: str | None) -> str:
+    if not folder:
+        return gen_save_path(data, root)
+    base = PureWindowsPath(root) if PureWindowsPath(root).drive else PurePosixPath(root)
+    return str(base / folder)
+
+
 def save_path_for(data: Bangumi | BangumiUpdate, root: str) -> str:
     """番剧在某个下载器实例上的保存目录。
 
@@ -165,7 +214,7 @@ def save_path_for(data: Bangumi | BangumiUpdate, root: str) -> str:
         PureWindowsPath(root)
     ):
         return data.save_path
-    return gen_save_path(data, root)
+    return rule_save_path(data, root, saved_subfolder(data))
 
 
 def rule_name(data: Bangumi):
