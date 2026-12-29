@@ -374,6 +374,9 @@
       "yes_btn": "Yes",
       "view_torrents": "View torrents",
       "downloader": "Downloader",
+      "save_path": "Download folder",
+      "save_path_hint": "Enter the final folder under the download root, e.g. Series/Season 4. Changing this folder affects new downloads only. Clear to restore automatic naming.",
+      "save_path_auto": "Use the series title and season",
       "downloader_default": "Default ({id})"
     },
     "others": {

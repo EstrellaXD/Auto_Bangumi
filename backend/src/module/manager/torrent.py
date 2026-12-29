@@ -4,7 +4,12 @@ from module.conf import settings
 from module.database import Database
 from module.database.bangumi import normalize_save_path
 from module.downloader import DownloadClient, downloader_ids, resolve_downloader_id
-from module.downloader.path import gen_save_path, save_path_for
+from module.downloader.path import (
+    rule_save_path,
+    rule_subfolder,
+    save_path_for,
+    saved_subfolder,
+)
 from module.downloader.rules import build_rss_rule
 from module.models import Bangumi, BangumiUpdate, ResponseModel
 from module.parser import TitleParser
@@ -27,16 +32,40 @@ class TorrentManager:
 
     @staticmethod
     async def __match_torrents_list(
-        data: Bangumi | BangumiUpdate, instance_id: str | None = None
+        data: Bangumi,
+        instance_id: str | None = None,
+        *,
+        rules: list[Bangumi] | None = None,
     ) -> list:
         async with DownloadClient(instance_id) as client:
             torrents = await client.get_torrent_info(status_filter=None)
             targets = _save_paths(data, client.instance.path)
-        return [
-            torrent.get("hash", torrent.get("infohash_v1", ""))
-            for torrent in torrents
-            if normalize_save_path(torrent.get("save_path")) in targets
-        ]
+            shared = {
+                path
+                for rule in rules or []
+                if rule.id != data.id
+                for path in _save_paths(rule, client.instance.path)
+                if path in targets
+            }
+        custom = saved_subfolder(data) is not None
+        matches = []
+        for torrent in torrents:
+            path = normalize_save_path(torrent.get("save_path"))
+            if path not in targets:
+                continue
+            owners = {
+                tag.strip()
+                for tag in (torrent.get("tags") or "").split(",")
+                if tag.strip().startswith("ab:") and tag.strip()[3:].isdigit()
+            }
+            if owners and owners != {f"ab:{data.id}"}:
+                continue
+            if not owners and (custom or path in shared):
+                continue
+            task_id = torrent.get("hash") or torrent.get("infohash_v1")
+            if task_id:
+                matches.append(task_id)
+        return matches
 
     async def _torrent_instances(self, data: Bangumi) -> list[str]:
         """番剧的种子所在的下载器实例：种子行记录的实例，加上规则当前的实例。
@@ -51,10 +80,13 @@ class TorrentManager:
     async def delete_torrents(self, data: Bangumi, instance_ids: list[str]):
         found = False
         failed: list[str] = []
+        rules = await self.db.bangumi.search_all()
         # 逐实例隔离：一个实例不可用或删除失败，其它实例照常清理
         for instance_id in instance_ids:
             try:
-                hash_list = await self.__match_torrents_list(data, instance_id)
+                hash_list = await self.__match_torrents_list(
+                    data, instance_id, rules=rules
+                )
                 if not hash_list:
                     continue
                 found = True
@@ -214,25 +246,55 @@ class TorrentManager:
                 if "downloader_id" in data.model_fields_set
                 else old_data.downloader_id
             )
-            new_path = gen_save_path(
-                data, settings.downloader_instance(new_instance).path
-            )
+            new_root = settings.downloader_instance(new_instance).path
+            changed_folder = (data.save_path or "") != (old_data.save_path or "")
+            folder = saved_subfolder(old_data)
+            if changed_folder:
+                try:
+                    folder = (
+                        rule_subfolder(data.save_path, new_root)
+                        if data.save_path
+                        else None
+                    )
+                except ValueError:
+                    return ResponseModel(
+                        status=False,
+                        status_code=422,
+                        msg_en="Choose a subfolder inside this downloader's download directory.",
+                        msg_zh="请填写该下载器根目录内的子目录。",
+                    )
+            new_path = rule_save_path(data, new_root, folder)
             # 换了下载器实例：旧种子留在原实例原位置，之后的新种子进新实例。
             # 没换：规则的种子可能经订阅进了别的实例，逐个实例按各自的
             # 下载目录移动
-            if new_instance == old_instance:
+            if new_instance == old_instance and changed_folder:
+                if old_data.rule_name and not old_data.deleted:
+                    try:
+                        async with DownloadClient(old_instance) as client:
+                            await client.set_rss_rule(
+                                old_data.rule_name, build_rss_rule(data, new_path)
+                            )
+                    except ConnectionError:
+                        return ResponseModel(
+                            status=False,
+                            status_code=503,
+                            msg_en="Downloader unavailable. The folder was not changed.",
+                            msg_zh="下载器不可用，未修改下载目录。",
+                        )
+            elif new_instance == old_instance and folder is None:
                 # 先在所有实例上匹配种子：任一实例不可用就什么都不改，
                 # 避免一部分实例已移动而规则仍记着旧目录
                 moves = []
+                rules = await self.db.bangumi.search_all()
                 try:
                     for instance_id in await self._torrent_instances(old_data):
                         root = settings.downloader_instance(instance_id).path
-                        moved_path = gen_save_path(data, root)
+                        moved_path = rule_save_path(data, root, folder)
                         old_paths = _save_paths(old_data, root)
                         if old_paths == {normalize_save_path(moved_path)}:
                             continue
                         match_list = await self.__match_torrents_list(
-                            old_data, instance_id
+                            old_data, instance_id, rules=rules
                         )
                         moves.append((instance_id, moved_path, old_paths, match_list))
                 except ConnectionError as e:

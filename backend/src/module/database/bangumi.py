@@ -93,12 +93,16 @@ def build_save_path_index(bangumi_list: list[Bangumi]) -> dict[str, Bangumi]:
     (O(1) per lookup) instead of issuing a DB query per torrent.
     """
     index: dict[str, Bangumi] = {}
+    shared: set[str] = set()
     for bangumi in bangumi_list:
         if bangumi.deleted or not bangumi.save_path:
             continue
         key = normalize_save_path(bangumi.save_path)
-        if key:
-            index.setdefault(key, bangumi)
+        if key in index:
+            shared.add(key)
+            del index[key]
+        elif key and key not in shared:
+            index[key] = bangumi
     return index
 
 

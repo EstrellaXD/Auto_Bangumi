@@ -374,6 +374,9 @@
       "yes_btn": "是",
       "view_torrents": "查看种子",
       "downloader": "下载器",
+      "save_path": "下载目录",
+      "save_path_hint": "填写下载器根目录内的最终目录，例如 系列名/Season 4。修改目录仅影响新下载，不搬动已有文件。留空恢复自动分季。",
+      "save_path_auto": "按番名和季度自动生成",
       "downloader_default": "默认（{id}）"
     },
     "others": {
