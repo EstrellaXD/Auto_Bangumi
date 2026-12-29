@@ -377,7 +377,26 @@
       "downloader_default": "Default ({id})"
     },
     "others": {
-      "title": "Unmatched torrents"
+      "title": "Unmatched torrents",
+      "download": "Download",
+      "download_name": "Download {name}",
+      "submitted": "Submitted",
+      "add": "Add to download queue",
+      "rule": "Save using",
+      "download_only": "Custom folder, keep original names",
+      "download_only_hint": "Download this torrent without organizing it. Check progress in your download client.",
+      "rule_hint": "Use the selected series’ folder and naming rules. Once added, the torrent moves to that series’ list.",
+      "folder": "Subfolder",
+      "browse": "Browse",
+      "choose": "Choose a folder",
+      "use_folder": "Use this folder",
+      "parent": "Up one level",
+      "root": "Leave blank for the download root",
+      "no_folders": "No subfolders here",
+      "unavailable": "Cannot browse this folder. Go back to enter a subfolder manually.",
+      "path_error": "Enter a relative folder, e.g. Shows/Season 2.",
+      "destination_error": "Cannot load the destination. Close and try again.",
+      "loading": "Loading destination…"
     },
     "torrents": {
       "title": "Torrents",

@@ -10,3 +10,10 @@ export interface Torrent {
   /** 种子实际添加到的下载器实例 */
   downloader_id: string;
 }
+
+export interface OrphanDestination {
+  downloader_id: string;
+  path: string;
+  can_browse: boolean;
+  folders: string[] | null;
+}

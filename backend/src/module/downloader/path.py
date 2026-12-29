@@ -1,7 +1,7 @@
 import logging
 import re
 from os import PathLike
-from pathlib import PureWindowsPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import get_args
 
 from ab_sdk import points
@@ -41,6 +41,21 @@ def sanitize_path_fragment(name: str) -> str:
     cleaned = _ILLEGAL_PATH_CHARS_RE.sub(" ", name)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned.rstrip(". ")
+
+
+def manual_save_path(root: str, folder: str) -> str:
+    """在下载器的根目录下拼接相对目录；下载器和 AB 可能不在同一台机器。"""
+    parts = folder.replace("\\", "/").split("/") if folder else []
+    if not root.strip() or any(
+        not part
+        or part != part.strip()
+        or part.endswith(".")
+        or _ILLEGAL_PATH_CHARS_RE.search(part)
+        for part in parts
+    ):
+        raise ValueError("Invalid download subfolder")
+    base = PureWindowsPath(root) if PureWindowsPath(root).drive else PurePosixPath(root)
+    return str(base.joinpath(*parts))
 
 
 class SuffixMediaFiles:

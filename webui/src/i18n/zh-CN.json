@@ -377,7 +377,26 @@
       "downloader_default": "默认（{id}）"
     },
     "others": {
-      "title": "未匹配种子"
+      "title": "未匹配种子",
+      "download": "下载",
+      "download_name": "下载 {name}",
+      "submitted": "已提交",
+      "add": "加入下载队列",
+      "rule": "保存方式",
+      "download_only": "自选目录，保留原名",
+      "download_only_hint": "仅下载这一条，不自动整理。可在下载器中查看进度。",
+      "rule_hint": "使用所选番剧的目录和命名规则，添加成功后移入该番剧的种子列表。",
+      "folder": "保存子目录",
+      "browse": "浏览",
+      "choose": "选择保存目录",
+      "use_folder": "选用此目录",
+      "parent": "上一级",
+      "root": "留空使用下载根目录",
+      "no_folders": "此目录下没有子目录",
+      "unavailable": "无法浏览此目录，请返回手动输入子目录。",
+      "path_error": "请填写相对目录，例如 新番/第二季。",
+      "destination_error": "无法获取保存位置，请关闭后重试。",
+      "loading": "正在获取保存位置…"
     },
     "torrents": {
       "title": "种子列表",

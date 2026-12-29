@@ -1,7 +1,7 @@
 import logging
 from collections import defaultdict
 
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import and_, col, select, true
 
@@ -134,6 +134,28 @@ class TorrentDatabase:
                 "Deleted %s torrent records for bangumi_id %s.", count, bangumi_id
             )
         return count
+
+    async def mark_orphan_submitted(
+        self, torrent: Torrent, downloader_id: str, bangumi_id: int | None
+    ) -> bool:
+        """网络请求期间记录可能已被清理或重新匹配，不能覆盖其他条目。"""
+        statement = update(Torrent).where(
+            col(Torrent.id) == torrent.id,
+            col(Torrent.url) == torrent.url,
+            col(Torrent.bangumi_id).is_(None),
+            col(Torrent.downloaded).is_(False),
+        )
+        if bangumi_id is not None:
+            statement = statement.where(
+                select(Bangumi.id).where(Bangumi.id == bangumi_id).exists()
+            )
+        result = await self.session.execute(
+            statement.values(
+                downloaded=True, downloader_id=downloader_id, bangumi_id=bangumi_id
+            ).execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+        return rowcount(result) == 1
 
     async def search_orphans(self) -> list[Torrent]:
         """Find all torrent records not associated with any bangumi."""

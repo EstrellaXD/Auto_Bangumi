@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import re
+from pathlib import PureWindowsPath
 from typing import ClassVar
 
 import httpx2
@@ -263,6 +264,30 @@ class QbDownloader:
             await self._client.aclose()
             self._client = None
         self._authed = False
+
+    async def list_directories(self, path: str) -> list[str] | None:
+        """qB 5 的目录接口返回完整路径。只返回当前层的子目录名。"""
+        try:
+            resp = await self._get(
+                "app/getDirectoryContent", params={"dirPath": path, "mode": "dirs"}
+            )
+            if resp.status_code != 200:
+                return None
+            entries = resp.json()
+        except httpx2.RequestError, ValueError:
+            return None
+        if not isinstance(entries, list):
+            return None
+        parent = PureWindowsPath(path)
+        children = (PureWindowsPath(item) for item in entries if isinstance(item, str))
+        return sorted(
+            {
+                p.name
+                for p in children
+                if p.parent == parent and p.name not in {"", ".."}
+            },
+            key=str.casefold,
+        )
 
     async def add_category(self, category):
         await self._post(

@@ -173,7 +173,7 @@ function pinLeaving(el: Element) {
       </div>
 
       <!-- Empty state guide -->
-      <div v-else-if="!bangumi || bangumi.length === 0" class="page-empty">
+      <div v-else-if="!bangumi?.length && !orphanCount" class="page-empty">
         <ab-empty
           :title="$t('homepage.empty.title')"
           :description="$t('homepage.empty.subtitle')"

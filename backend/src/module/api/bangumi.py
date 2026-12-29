@@ -1,12 +1,13 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from module.conf import settings
 from module.database import Database, get_db
 from module.manager import TorrentManager
+from module.manager.orphan import OrphanDestination, download_orphan, orphan_destination
 from module.manager.renamer import rename_all
 from module.models import APIResponse, Bangumi, BangumiUpdate, ResponseModel, Torrent
 from module.parser.analyser.offset_detector import detect_offset_mismatch
@@ -44,6 +45,12 @@ class OffsetSuggestionDetail(BaseModel):
 
 class SetWeekdayRequest(BaseModel):
     weekday: int | None = None  # 0-6 for Mon-Sun, None to reset
+
+
+class OrphanDownloadRequest(BaseModel, extra="forbid"):
+    # null 表示只下载。请求中不接收种子链接和绝对路径。
+    bangumi_id: int | None = Field(gt=0, strict=True)
+    folder: str | None = Field(default=None, max_length=1024)
 
 
 class DetectOffsetRequest(BaseModel):
@@ -491,6 +498,29 @@ async def get_orphan_torrents(db: Database = Depends(get_db)):
 async def get_orphan_torrent_count(db: Database = Depends(get_db)):
     """Count torrent records not associated with any bangumi."""
     return await db.torrent.count_orphans()
+
+
+@router.get(
+    "/torrents/orphans/{torrent_id}/destination", response_model=OrphanDestination
+)
+async def get_orphan_destination(
+    torrent_id: int,
+    bangumi_id: int | None = Query(default=None, gt=0),
+    folder: str | None = Query(default=None, max_length=1024),
+    db: Database = Depends(get_db),
+):
+    result = await orphan_destination(db, torrent_id, bangumi_id, folder)
+    return u_response(result) if isinstance(result, ResponseModel) else result
+
+
+@router.post("/torrents/orphans/{torrent_id}/download", response_model=APIResponse)
+async def download_orphan_torrent(
+    torrent_id: int, data: OrphanDownloadRequest, db: Database = Depends(get_db)
+):
+    """手动下载一条未匹配种子，可选用已有番剧规则整理。"""
+    return u_response(
+        await download_orphan(db, torrent_id, data.bangumi_id, data.folder)
+    )
 
 
 @router.delete(

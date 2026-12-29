@@ -10,6 +10,7 @@ const props = defineProps<{
   loadFn: () => Promise<Torrent[]>;
   deleteOne: (id: number) => Promise<unknown>;
   deleteAll: () => Promise<unknown>;
+  downloadedLabel?: string;
 }>();
 
 const {
@@ -130,7 +131,7 @@ onActivated(load);
             <ab-tag
               v-if="torrent.downloaded"
               type="success"
-              :title="$t('homepage.torrents.downloaded')"
+              :title="downloadedLabel ?? $t('homepage.torrents.downloaded')"
             />
             <ab-tag
               v-if="torrent.downloaded && downloaders.multiple.value"
@@ -149,6 +150,7 @@ onActivated(load);
             />
           </div>
         </div>
+        <slot name="action" :torrent="torrent" />
         <ab-icon-button
           size="sm"
           class="torrent-delete"
@@ -159,6 +161,7 @@ onActivated(load);
         </ab-icon-button>
       </div>
     </div>
+    <slot name="dialog" :reload="load" />
   </div>
 </template>
 
