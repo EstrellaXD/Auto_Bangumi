@@ -261,3 +261,25 @@ class TestGetPathBasename:
     @pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows specific")
     def test_windows_path(self):
         assert get_path_basename("C:\\path\\to\\file.txt") == "file.txt"
+
+
+@pytest.mark.parametrize(
+    ("name", "episode", "season"),
+    [
+        (
+            "[BML] 终末列车寻往何方 Shuumatsu Torein Dokoe Iku [02][1080][HEVC 10bit][CHS&CHT][v2].mkv",
+            2,
+            1,
+        ),
+        ("Show Season 2 [48.5][720][CHS].ass", 48.5, 2),
+        ("Show S03E04 [1080].mkv", 4, 3),
+        ("Show [1080].mkv", 1080, 1),
+        ("Show [1234][1080].mkv", 1234, 1),
+    ],
+)
+def test_bracketed_resolution(name, episode, season):
+    file_type = "subtitle" if name.endswith(".ass") else "media"
+    parsed = torrent_parser(name, file_type=file_type)
+    assert parsed is not None
+    assert parsed.episode == episode
+    assert parsed.season == season
